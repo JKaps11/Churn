@@ -1,65 +1,77 @@
 ---
 name: ui-chaos-qa
-description: Agentic-first UI chaos QA combining static code analysis, flexible Playwright stress-testing, optional deterministic scripts, and code-grounded visual review. Use when verifying complex UI flows, post-refactor stability, or state-heavy components.
+description: Agentic-first, code-grounded UI chaos QA powered by Bombadil autonomous exploration, DOM-state trace slicing, and vision LLM review. Use when stress-testing complex UI workflows, verifying post-refactor visual stability, or hunting edge-case layout and state bugs.
 ---
 
 # UI Chaos QA
 
-Stress-test a UI workflow with **maximum scope first**, using deterministic scripts as **optional accelerators**—never as constraints that limit what you can test.
+Stress-test a scoped UI workflow with **maximum scope first**, using **Bombadil** for fast $0-token autonomous exploration and **DOM-state slicing** so your visual review focuses only on structurally distinct or high-risk frames—grounded against the source code.
 
-## Core Principle
-Your primary job is to find real visual, layout, and state-transition bugs that standard happy-path tests miss.
-- **Keep scope wide:** Do not restrict yourself to simple button clicks if the workflow involves drags, keyboard navigation, rapid toggles, resize events, back/forward navigation, auth states, or messy inputs.
-- **Use scripts when they help, bypass them when they box you in:** Reach for `scripts/run-chaos.mjs` and `scripts/geometry-audit.mjs` to save tokens and gain seed reproducibility when a workflow fits them cleanly. Write an ad-hoc Playwright script or drive the browser directly whenever the workflow needs something more expressive.
+See `docs/agent-flow.md` for the full living flow diagram and Scope Input Contract.
 
 ---
 
-## Phase 1: Static Code Analysis & Visual Contract
-Before launching a browser, inspect the target route, relevant components, and recent `git diff` (if applicable). Summarize a short **Visual Contract**:
-1. **State & bounds rules:** Disabled conditions, min/max limits, mutually exclusive states (e.g., modal vs. sheet, loading vs. empty).
-2. **Intentional visual behaviors:** Expected `truncate` / `line-clamp` ellipsis, responsive hiding, or skeleton loaders so you do not flag intentional styling as bugs.
-3. **High-risk hypotheses:** The weird sequences, edge-case inputs, or viewport sizes most likely to break this specific UI.
+## Phase 1: Preflight & Scope Intake
+Parse the user's request against the Scope Input Contract:
+- **Required:** `target` (URL/route) and `scope` (feature, components, or `git diff`).
+- **Defaults:** Stay on the target origin (avoid destructive actions on non-local environments), mobile (`390x844`) or desktop (`1280x800`) viewport, `time_limit: 30s`.
+- Only ask a clarifying question if you are genuinely blocked (missing reachable URL or required auth credentials).
 
----
+## Phase 2: Static Code Analysis & Visual Contract
+Before launching a browser, read the scoped components, state stores, and recent `git diff` (if applicable). Write down a concise **Visual Contract**:
+1. **State & bounds rules:** Disabled conditions, min/max limits, mutually exclusive states (e.g., sheet vs. modal, loading vs. empty).
+2. **Intentional visual behaviors:** Expected `truncate` / `line-clamp` ellipsis, responsive hiding, or skeleton loaders so you do not report intentional styling as bugs.
+3. **DOM state dimensions to track:** The 4–8 lightweight DOM signals (route, open modal/sheet, list count bucket, error banner, disabled flags) that distinguish visually meaningful states.
 
-## Phase 2: Stress-Test & Capture Artifacts
-Choose the execution strategy that best covers your Phase 1 hypotheses and save all evidence to `.ui-chaos/<run-name>/`:
+## Phase 3: Autonomous Exploration
+Save all artifacts under `.ui-chaos/<run-name>/`.
 
-### Option A: Agentic / Ad-Hoc Playwright (Best for novel or complex flows)
-Write a targeted Playwright script (or explore live via Playwright MCP if you need to discover selectors/states first) that tests your hypotheses across viewports, messy inputs, and chaotic interaction sequences. Ensure the run captures:
-- Screenshots at meaningful state changes (`frames/`).
-- Console errors and uncaught `pageerror` events.
-- Full video (`video/`) and Playwright `trace.zip` when debugging complex timing issues.
-
-### Option B: Seeded Chaos Runner (Optional Accelerator)
-When the workflow cleanly maps to repeatable, eligible actions and you want fast, 100% seed-reproducible coverage at zero token cost:
-1. Copy `templates/chaos-spec.template.mjs` to `.ui-chaos/spec.mjs` and populate `targetUrl`, `viewport`, `actions`, and optional `checkInvariants`.
-2. Run:
+### Option A: Bombadil (Default Deterministic Explorer)
+1. Copy `templates/bombadil-spec.template.ts` to `.ui-chaos/<run-name>/spec.ts`.
+2. Customize the `uiState` `extract()` function with the DOM signals from your Visual Contract (and add any obvious temporal `always()` / `eventually()` invariants or `--allow-url` guardrails).
+3. Run Bombadil headlessly:
    ```bash
-   node scripts/run-chaos.mjs \
-     --spec .ui-chaos/spec.mjs \
-     --seed 42 \
-     --steps 40 \
-     --out .ui-chaos/run-42
+   mkdir -p .ui-chaos/<run-name>
+   npx bombadil browser test \
+     --headless \
+     --time-limit 30s \
+     --width 390 --height 844 \
+     --output-path .ui-chaos/<run-name>/trace.bin \
+     <target-url> \
+     .ui-chaos/<run-name>/spec.ts
    ```
+   *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries.)*
+4. Slice the trace by extracted DOM state so you only inspect unique states and violations:
+   ```bash
+   node scripts/slice-bombadil-trace.mjs \
+     --trace .ui-chaos/<run-name>/trace.bin \
+     --out .ui-chaos/<run-name>/sliced
+   ```
+   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON.
 
-You can also import `scripts/geometry-audit.mjs` (`runGeometryAudit(page)`) inside any ad-hoc Playwright script to get free overflow, broken-image, clipping, and overlap checks.
+### Option B: Ad-Hoc Playwright (Escape Hatch)
+If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.mjs` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.
 
----
+## Phase 4: Code + DOM Grounded Visual Review
+Read `references/visual-invariants.md`, then inspect `.ui-chaos/<run-name>/sliced/review-manifest.json` and the selected screenshots.
 
-## Phase 3: Code-Grounded Visual Review
-Read `references/visual-invariants.md`, then review the captured `frames/` and error logs against your Phase 1 **Visual Contract**.
-- Distinguish **confirmed defects** from intentional CSS behavior or harmless test-data quirks.
-- If a defect appears in a frame, trace it back to the exact step, DOM state, and component source file.
+For each selected frame, compare **three things together**:
+1. **The rendered pixels** (screenshot)
+2. **The extracted DOM state** (`domState` in the manifest)
+3. **Your Phase 2 Visual Contract** (source code)
 
----
+Specifically hunt for:
+- Layout/clipping/overlap bugs and broken assets.
+- **DOM-to-Visual contradictions** (e.g., DOM says `disabled: true` or `errorBanner: true`, but pixels do not reflect it or clip it).
+- **Contract violations** (e.g., contradictory states shown simultaneously).
 
-## Phase 4: Repro Report
+## Phase 5: Repro Report & Harness Note
+If Bombadil caught a property violation on a long trace, optionally run `npx bombadil browser shrink --headless --trace .ui-chaos/<run-name>/trace.bin <target-url> .ui-chaos/<run-name>/spec.ts` to minimize it.
+
 Output a concise report containing **only confirmed defects**:
-- **Repro:** Exact command, seed, or step sequence to reproduce.
-- **Category:** `Runtime Error`, `Geometry`, `Visual Defect`, or `Contract Violation`.
-- **Evidence:** Frame filename + what broke compared to the Phase 1 Visual Contract.
+- **Repro:** Exact `bombadil browser test --reproduce ...` command (or step sequence) and state index.
+- **Category:** `Bombadil Violation`, `DOM-vs-Visual Contradiction`, `Geometry / Layout`, or `Visual Defect`.
+- **Evidence:** Screenshot filename + extracted DOM state + what contradicted the Visual Contract.
 - **Likely Root Cause:** Implicated component file and line range.
 
-### Optional Harness Note
-If you hit repetitive Playwright boilerplate or burned unnecessary context inspecting redundant frames during the run, add a 1–2 line **Harness Opportunity** note at the bottom describing what could be promoted into an optional deterministic script next.
+If you hit repetitive boilerplate or wasted context on noisy frames during the run, add a 1–2 line **Harness Opportunity** note at the end describing what could be promoted into a deterministic script next.
