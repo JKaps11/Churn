@@ -1,8 +1,8 @@
-# ui-chaos-qa
+# churn
 
-An open-source, bring-your-own-agent skill pack for **code-grounded visual and property-based UI QA**.
+An open-source, bring-your-own-agent skill pack for **code-grounded visual and property-based UI QA**—controlled chaos that agitates your UI until hidden defects separate out from the noise.
 
-Instead of building a monolithic testing framework or wrapping LLM APIs, `ui-chaos-qa` layers an agentic **static-analysis + vision-review** workflow on top of **[Bombadil](https://github.com/antithesishq/bombadil)** (Antithesis's autonomous UI property tester) and optional lightweight Node scripts. You bring your own coding agent and inference (Claude Code, Gemini CLI, Codex, etc.).
+Instead of building a monolithic testing framework or wrapping LLM APIs, `churn` layers an agentic **static-analysis + vision-review** workflow on top of **[Bombadil](https://github.com/antithesishq/bombadil)** (Antithesis's autonomous UI property tester) and optional lightweight Node scripts. You bring your own coding agent and inference (Claude Code, Gemini CLI, Codex, etc.).
 
 ---
 
@@ -12,13 +12,13 @@ Most AI QA setups break down in one of two ways:
 1. **Purely agentic browser loops** burn tokens clicking one tool call at a time, run slowly, and are hard to reproduce.
 2. **Prematurely deterministic frameworks** force rigid schemas before you know which failure modes actually appear in real apps—shrinking what can be tested.
 
-`ui-chaos-qa` starts **high-scope and agentic**, delegates autonomous browser exploration to Bombadil at Rust speed ($0 tokens), and uses **extracted DOM state** to scope the vision LLM's review so it only inspects structurally distinct or high-risk frames—grounded against your source code.
+`churn` starts **high-scope and agentic**, delegates autonomous browser exploration to Bombadil at Rust speed ($0 tokens), and uses **extracted DOM state** to scope the vision LLM's review so it only inspects structurally distinct or high-risk frames—grounded against your source code.
 
 ### The Determinism Ladder
 
 | Stage | What’s Deterministic | What Stays Agentic | Goal |
 | :--- | :--- | :--- | :--- |
-| **1. Unconstrained Baseline** | Consistent `.ui-chaos/` artifact layout. | Reading code, defining the Visual Contract, exploring UI, judging visual defects. | Maximum scope—catch real failure modes without premature abstractions. |
+| **1. Unconstrained Baseline** | Consistent `.churn/` artifact layout. | Reading code, defining the Visual Contract, exploring UI, judging visual defects. | Maximum scope—catch real failure modes without premature abstractions. |
 | **2. Autonomous Exploration** | **Bombadil** (`bombadil browser test`) handles clicking, typing, DOM-mutation waiting, screenshots, replay (`--reproduce`), and shrinking. | Scoping the run, writing minimal `extract()` state signatures, and judging visuals. | Fast, $0-token, reproducible chaos exploration. |
 | **3. DOM-State Visual Slicing** | `scripts/slice-bombadil-trace.mjs` collapses hundreds of trace states into 1 representative frame per unique DOM state (plus all violations). | Comparing each unique frame + DOM JSON against the static Visual Contract. | Eliminate token waste on redundant screenshots and catch DOM-to-visual contradictions. |
 | **4. Proven Abstractions** | Custom Bombadil temporal properties (`always`, `eventually`) and targeted geometry checks promoted from real bugs. | Novel edge-case discovery, intent-vs-bug judgment, and root-cause mapping. | Harden only the rules proven to generalize across real runs. |
@@ -43,7 +43,7 @@ flowchart TD
 ## Repository Structure
 
 ```text
-ui-chaos-qa/
+churn/
 ├── SKILL.md                             # Agentic-first QA workflow
 ├── docs/
 │   └── agent-flow.md                    # Living step-by-step agent flow + Scope Input Contract
@@ -66,8 +66,8 @@ ui-chaos-qa/
 - Any coding agent with vision support (Claude Code, Gemini CLI, Codex, etc.)
 
 ### Install as a Skill
-Copy or symlink this repository into your agent's skills directory (e.g. `.agents/skills/ui-chaos-qa` or `.claude/skills/ui-chaos-qa`), then prompt your agent:
+Copy or symlink this repository into your agent's skills directory (e.g. `.agents/skills/churn` or `.claude/skills/churn`), then prompt your agent:
 
-> "Run `ui-chaos-qa` against `http://localhost:3000/feed` focusing on my current `git diff`."
+> "Run `churn` against `http://localhost:3000/feed` focusing on my current `git diff`."
 
 The agent will read the code, build a Visual Contract, run Bombadil with a lightweight DOM-state extractor, slice the trace down to unique logical states, and review the resulting screenshots against your source code.

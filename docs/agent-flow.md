@@ -1,6 +1,6 @@
-# Delusional QA Agent Flow (Living Document)
+# Churn Agent Flow (Living Document)
 
-This document tracks the exact steps the QA agent takes when given a scope, explicitly tagging each step as **`Agentic`**, **`Deterministic`**, or **`Optional Script`**.
+This document tracks the exact steps the `churn` QA agent takes when given a scope, explicitly tagging each step as **`Agentic`**, **`Deterministic`**, or **`Optional Script`**.
 
 > **Maintenance Rule:** Whenever a repeated agentic step is crystallized into a deterministic script in `scripts/`, update its node label here in the same PR.
 
@@ -33,7 +33,7 @@ flowchart TD
     STATIC --> MODE{3. Choose Exploration Engine - Agentic}
 
     MODE -->|Default: Web UI Chaos| B1[3a. Author Minimal Bombadil Spec - Agentic<br/>Copy templates/bombadil-spec.template.ts<br/>Add lightweight extract DOM state signature]
-    B1 --> B2[3b. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless --time-limit<br/>Saves .ui-chaos/run/trace.bin]
+    B1 --> B2[3b. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless --time-limit<br/>Saves .churn/run/trace.bin]
     B2 --> B3[4a. DOM-State Trace Slicing - Deterministic<br/>node scripts/slice-bombadil-trace.mjs<br/>1 unique frame per DOM state + all violations]
 
     MODE -->|Custom / Non-Bombadil Flow| P1[3c. Ad-Hoc Playwright Exploration - Agentic<br/>Drive Playwright / MCP directly for novel flows<br/>Optional: scripts/geometry-audit.mjs]

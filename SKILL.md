@@ -1,9 +1,9 @@
 ---
-name: ui-chaos-qa
+name: churn
 description: Agentic-first, code-grounded UI chaos QA powered by Bombadil autonomous exploration, DOM-state trace slicing, and vision LLM review. Use when stress-testing complex UI workflows, verifying post-refactor visual stability, or hunting edge-case layout and state bugs.
 ---
 
-# UI Chaos QA
+# Churn
 
 Stress-test a scoped UI workflow with **maximum scope first**, using **Bombadil** for fast $0-token autonomous exploration and **DOM-state slicing** so your visual review focuses only on structurally distinct or high-risk frames—grounded against the source code.
 
@@ -24,28 +24,28 @@ Before launching a browser, read the scoped components, state stores, and recent
 3. **DOM state dimensions to track:** The 4–8 lightweight DOM signals (route, open modal/sheet, list count bucket, error banner, disabled flags) that distinguish visually meaningful states.
 
 ## Phase 3: Autonomous Exploration
-Save all artifacts under `.ui-chaos/<run-name>/`.
+Save all artifacts under `.churn/<run-name>/`.
 
 ### Option A: Bombadil (Default Deterministic Explorer)
-1. Copy `templates/bombadil-spec.template.ts` to `.ui-chaos/<run-name>/spec.ts`.
+1. Copy `templates/bombadil-spec.template.ts` to `.churn/<run-name>/spec.ts`.
 2. Customize the `uiState` `extract()` function with the DOM signals from your Visual Contract (and add any obvious temporal `always()` / `eventually()` invariants or `--allow-url` guardrails).
 3. Run Bombadil headlessly:
    ```bash
-   mkdir -p .ui-chaos/<run-name>
+   mkdir -p .churn/<run-name>
    npx bombadil browser test \
      --headless \
      --time-limit 30s \
      --width 390 --height 844 \
-     --output-path .ui-chaos/<run-name>/trace.bin \
+     --output-path .churn/<run-name>/trace.bin \
      <target-url> \
-     .ui-chaos/<run-name>/spec.ts
+     .churn/<run-name>/spec.ts
    ```
    *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries.)*
 4. Slice the trace by extracted DOM state so you only inspect unique states and violations:
    ```bash
    node scripts/slice-bombadil-trace.mjs \
-     --trace .ui-chaos/<run-name>/trace.bin \
-     --out .ui-chaos/<run-name>/sliced
+     --trace .churn/<run-name>/trace.bin \
+     --out .churn/<run-name>/sliced
    ```
    This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON.
 
@@ -53,7 +53,7 @@ Save all artifacts under `.ui-chaos/<run-name>/`.
 If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.mjs` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.
 
 ## Phase 4: Code + DOM Grounded Visual Review
-Read `references/visual-invariants.md`, then inspect `.ui-chaos/<run-name>/sliced/review-manifest.json` and the selected screenshots.
+Read `references/visual-invariants.md`, then inspect `.churn/<run-name>/sliced/review-manifest.json` and the selected screenshots.
 
 For each selected frame, compare **three things together**:
 1. **The rendered pixels** (screenshot)
@@ -66,7 +66,7 @@ Specifically hunt for:
 - **Contract violations** (e.g., contradictory states shown simultaneously).
 
 ## Phase 5: Repro Report & Harness Note
-If Bombadil caught a property violation on a long trace, optionally run `npx bombadil browser shrink --headless --trace .ui-chaos/<run-name>/trace.bin <target-url> .ui-chaos/<run-name>/spec.ts` to minimize it.
+If Bombadil caught a property violation on a long trace, optionally run `npx bombadil browser shrink --headless --trace .churn/<run-name>/trace.bin <target-url> .churn/<run-name>/spec.ts` to minimize it.
 
 Output a concise report containing **only confirmed defects**:
 - **Repro:** Exact `bombadil browser test --reproduce ...` command (or step sequence) and state index.

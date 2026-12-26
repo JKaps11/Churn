@@ -7,7 +7,7 @@ function parseArgs(argv) {
     trace: '',
     jsonl: '',
     screenshotsDir: '',
-    out: '.ui-chaos/sliced',
+    out: '.churn/sliced',
     maxFrames: 25,
     bombadilBin: 'bombadil',
   };
