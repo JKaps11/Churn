@@ -34,9 +34,9 @@ flowchart TD
 
     MODE -->|Default: Web UI Chaos| B1[3a. Author Minimal Bombadil Spec - Agentic<br/>Copy templates/bombadil-spec.template.ts<br/>Add lightweight extract DOM state signature]
     B1 --> B2[3b. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless --time-limit<br/>Saves .churn/run/trace.bin]
-    B2 --> B3[4a. DOM-State Trace Slicing - Deterministic<br/>node scripts/slice-bombadil-trace.mjs<br/>1 unique frame per DOM state + all violations]
+    B2 --> B3[4a. DOM-State Trace Slicing - Deterministic<br/>node scripts/slice-bombadil-trace.ts<br/>1 unique frame per DOM state + all violations]
 
-    MODE -->|Custom / Non-Bombadil Flow| P1[3c. Ad-Hoc Playwright Exploration - Agentic<br/>Drive Playwright / MCP directly for novel flows<br/>Optional: scripts/geometry-audit.mjs]
+    MODE -->|Custom / Non-Bombadil Flow| P1[3c. Ad-Hoc Playwright Exploration - Agentic<br/>Drive Playwright / MCP directly for novel flows<br/>Optional: scripts/geometry-audit.ts]
     P1 --> P2[4b. Capture Artifacts - Optional Script<br/>Save frames, console/page errors, trace]
 
     B3 --> REVIEW[5. Code + DOM Grounded Visual Review - Agentic<br/>Inspect manifest frames + extracted DOM JSON<br/>against Visual Contract & visual-invariants.md]
@@ -54,4 +54,4 @@ flowchart TD
 
 ## 3. Why DOM-State Slicing Exists (Step 4a)
 
-Pixel-diffing alone is noisy (blinking cursors, timestamps, hover transitions), and sending every Bombadil frame to a vision model burns tokens. By extracting a compact logical state object in Bombadil's `extract()`—route, open overlay/modal, list emptiness bucket, error/loading flags—`scripts/slice-bombadil-trace.mjs` collapses hundreds of transitions down to **one representative screenshot per distinct UI state** (plus every state with a property violation) and hands both the **screenshot and its extracted DOM JSON** to the vision model.
+Pixel-diffing alone is noisy (blinking cursors, timestamps, hover transitions), and sending every Bombadil frame to a vision model burns tokens. By extracting a compact logical state object in Bombadil's `extract()`—route, open overlay/modal, list emptiness bucket, error/loading flags—`scripts/slice-bombadil-trace.ts` collapses hundreds of transitions down to **one representative screenshot per distinct UI state** (plus every state with a property violation) and hands both the **screenshot and its extracted DOM JSON** to the vision model.

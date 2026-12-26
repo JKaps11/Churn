@@ -14,6 +14,7 @@ See `docs/agent-flow.md` for the full living flow diagram and Scope Input Contra
 ## Phase 1: Preflight & Scope Intake
 Parse the user's request against the Scope Input Contract:
 - **Required:** `target` (URL/route) and `scope` (feature, components, or `git diff`).
+- **Runtime:** The scripts are TypeScript run directly by Node, so check `node --version` is 22.18 or newer.
 - **Defaults:** Stay on the target origin (avoid destructive actions on non-local environments), mobile (`390x844`) or desktop (`1280x800`) viewport, `time_limit: 30s`.
 - Only ask a clarifying question if you are genuinely blocked (missing reachable URL or required auth credentials).
 
@@ -43,14 +44,14 @@ Save all artifacts under `.churn/<run-name>/`.
    *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries. `--output-path` must be a fresh file in an existing directory. Exit code `2` means a property was violated; `1` means the run stalled or the spec failed to load.)*
 4. Slice the trace by extracted DOM state so you only inspect unique states and violations:
    ```bash
-   node scripts/slice-bombadil-trace.mjs \
+   node scripts/slice-bombadil-trace.ts \
      --trace .churn/<run-name>/trace.bin \
      --out .churn/<run-name>/sliced
    ```
    This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON. Each distinct violation (property + DOM state) gets its own frame, and repeats are counted in `occurrences`. If your extractor has another name, pass `--key-extractors <name>[,<name>]`.
 
 ### Option B: Ad-Hoc Playwright (Escape Hatch)
-If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.mjs` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.
+If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.ts` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.
 
 ## Phase 4: Code + DOM Grounded Visual Review
 Read `references/visual-invariants.md`, then inspect `.churn/<run-name>/sliced/review-manifest.json` and the selected screenshots.

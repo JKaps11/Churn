@@ -1,5 +1,5 @@
-import { always } from "@antithesishq/bombadil";
-import { extract } from "@antithesishq/bombadil/browser";
+import { always, extract } from "@antithesishq/bombadil";
+import type { State } from "@antithesishq/bombadil/browser";
 
 // Re-export Bombadil's default autonomous actions (clicks, typing, scrolling, back nav)
 // and default properties (uncaught exceptions, console errors, etc.).
@@ -17,8 +17,13 @@ export * from "@antithesishq/bombadil/browser/defaults";
  * Do not `export` this cell: Bombadil treats every export as an action generator
  * or property and rejects extractor cells. `.named()` sets the key the snapshot is
  * recorded under in the trace.
+ *
+ * `extract` comes from the root package with an explicit `State` parameter because
+ * the browser driver's `extract` is typed as a plain `Cell`, which hides `.named()`
+ * even though it exists at runtime (Bombadil 0.9). `always` is only exported from
+ * the root package.
  */
-const uiState = extract((state) => {
+const uiState = extract((state: State) => {
   const doc = state.document;
   const win = state.window;
 
