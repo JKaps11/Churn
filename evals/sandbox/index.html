@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sandbox Cart</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Cart</h1>
+      <button id="open-promo" type="button">Promo code</button>
+    </header>
+
+    <main>
+      <ul id="cart" class="cart"></ul>
+
+      <section class="summary">
+        <p>Total: <strong id="total">$0.00</strong></p>
+        <div class="banner" id="banner" role="alert" hidden></div>
+        <button id="checkout" type="button">Checkout</button>
+        <button id="clear" type="button">Clear cart</button>
+        <button id="restore" type="button" hidden>Restore items</button>
+      </section>
+    </main>
+
+    <div id="promo-dialog" class="dialog" role="dialog" aria-modal="true" aria-label="Promo code" hidden>
+      <form id="promo-form">
+        <label for="promo-input">Code</label>
+        <input id="promo-input" name="code" autocomplete="off" />
+        <p class="promo-hint" id="promo-hint"></p>
+        <div class="dialog-actions">
+          <button type="submit">Apply</button>
+          <button type="button" id="close-promo">Close</button>
+        </div>
+      </form>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
