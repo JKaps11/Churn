@@ -28,7 +28,7 @@ Save all artifacts under `.churn/<run-name>/`.
 
 ### Option A: Bombadil (Default Deterministic Explorer)
 1. Copy `templates/bombadil-spec.template.ts` to `.churn/<run-name>/spec.ts`.
-2. Customize the `uiState` `extract()` function with the DOM signals from your Visual Contract (and add any obvious temporal `always()` / `eventually()` invariants or `--allow-url` guardrails).
+2. Customize the `uiState` `extract()` function with the DOM signals from your Visual Contract (and add any obvious temporal `always()` / `eventually()` invariants or `--allow-url` guardrails). Keep the `.named("uiState")` call and do not `export` the cell: Bombadil rejects exported extractor cells, and the slicer finds the state by that name. Only count elements that are actually rendered, and mask volatile text such as prices or timestamps, or every state looks unique.
 3. Run Bombadil headlessly:
    ```bash
    mkdir -p .churn/<run-name>
@@ -40,14 +40,14 @@ Save all artifacts under `.churn/<run-name>/`.
      <target-url> \
      .churn/<run-name>/spec.ts
    ```
-   *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries.)*
+   *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries. `--output-path` must be a fresh file in an existing directory. Exit code `2` means a property was violated; `1` means the run stalled or the spec failed to load.)*
 4. Slice the trace by extracted DOM state so you only inspect unique states and violations:
    ```bash
    node scripts/slice-bombadil-trace.mjs \
      --trace .churn/<run-name>/trace.bin \
      --out .churn/<run-name>/sliced
    ```
-   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON.
+   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON. Each distinct violation (property + DOM state) gets its own frame, and repeats are counted in `occurrences`. If your extractor has another name, pass `--key-extractors <name>[,<name>]`.
 
 ### Option B: Ad-Hoc Playwright (Escape Hatch)
 If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.mjs` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.

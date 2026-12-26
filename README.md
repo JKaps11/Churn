@@ -52,8 +52,13 @@ churn/
 ├── scripts/
 │   ├── slice-bombadil-trace.mjs         # Exports Bombadil trace & deduplicates frames by DOM state
 │   └── geometry-audit.mjs               # Optional browser-side geometry check for ad-hoc Playwright runs
-└── templates/
-    └── bombadil-spec.template.ts        # Minimal Bombadil spec with VLM-scoping extract()
+├── templates/
+│   └── bombadil-spec.template.ts        # Minimal Bombadil spec with VLM-scoping extract()
+├── evals/
+│   └── sandbox/                         # Local zero-dep target app for evals (`npm run sandbox`)
+└── tests/
+    ├── fixtures/                        # Real Bombadil trace exports
+    └── slice-bombadil-trace.test.mjs    # `npm test`
 ```
 
 ---

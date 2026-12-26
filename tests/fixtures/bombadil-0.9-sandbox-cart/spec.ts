@@ -1,0 +1,70 @@
+import { always } from "@antithesishq/bombadil";
+import { extract } from "@antithesishq/bombadil/browser";
+
+// Re-export Bombadil's default autonomous actions (clicks, typing, scrolling, back nav)
+// and default properties (uncaught exceptions, console errors, etc.).
+export * from "@antithesishq/bombadil/browser/defaults";
+
+/**
+ * Lightweight DOM state signature extracted on every Bombadil state transition.
+ *
+ * Used by `scripts/slice-bombadil-trace.mjs` to collapse hundreds of raw trace steps
+ * into 1 representative screenshot per unique logical UI state—and passed alongside
+ * each screenshot to the vision judge to catch DOM-to-Visual contradictions.
+ *
+ * Customize the fields below based on your Phase 2 Visual Contract.
+ *
+ * Do not `export` this cell: Bombadil treats every export as an action generator
+ * or property and rejects extractor cells. `.named()` sets the key the snapshot is
+ * recorded under in the trace.
+ */
+const uiState = extract((state) => {
+  const doc = state.document;
+  const win = state.window;
+
+  // Hidden dialogs, alerts and spinners usually stay in the DOM. Only count rendered ones,
+  // or every state reports them as open.
+  const firstShown = (selector: string) =>
+    Array.from(doc.querySelectorAll(selector)).find(
+      (element) => !element.closest("[hidden]") && element.getClientRects().length > 0
+    ) ?? null;
+
+  // Mask digits so "Order placed for $96.00" and "$12.00" are one state, not two.
+  const maskDigits = (text: string | null | undefined) =>
+    text?.trim().replace(/\d+/g, "#").slice(0, 60) ?? null;
+
+  const pathname = win.location.pathname;
+  const activeDialog = firstShown('[role="dialog"], [aria-modal="true"]');
+  const alertElement = firstShown('[role="alert"]');
+  const loadingElement = firstShown('[aria-busy="true"], [data-loading="true"]');
+
+  // Bucket list counts so 11 vs 12 items don't create redundant VLM frames
+  const listItemCount = doc.querySelectorAll('[role="listitem"], li').length;
+  const listBucket =
+    listItemCount === 0 ? "empty" : listItemCount <= 3 ? "few" : "many";
+
+  // Coarse deterministic geometry signal captured right in the DOM snapshot
+  const hasHorizontalOverflow = doc.documentElement.scrollWidth > win.innerWidth + 1;
+
+  return {
+    pathname,
+    hasDialog: Boolean(activeDialog),
+    dialogTitle:
+      activeDialog?.getAttribute("aria-label") ??
+      activeDialog?.querySelector("h1, h2, h3")?.textContent?.trim().slice(0, 40) ??
+      null,
+    hasAlert: Boolean(alertElement),
+    alertText: maskDigits(alertElement?.textContent),
+    isLoading: Boolean(loadingElement),
+    listBucket,
+    hasHorizontalOverflow,
+  };
+}).named("uiState");
+
+/**
+ * Example deterministic layout invariant checked on every transition.
+ * Remove or scope this if horizontal scrolling is intentional on the target route.
+ */
+export const noHorizontalOverflow = always(
+  () => !uiState.current.hasHorizontalOverflow
+);
