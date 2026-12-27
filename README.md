@@ -20,7 +20,7 @@ Most AI QA setups break down in one of two ways:
 | :--- | :--- | :--- | :--- |
 | **1. Unconstrained Baseline** | Consistent `.churn/` artifact layout. | Reading code, defining the Visual Contract, exploring UI, judging visual defects. | Maximum scope—catch real failure modes without premature abstractions. |
 | **2. Autonomous Exploration** | **Bombadil** (`bombadil browser test`) handles clicking, typing, DOM-mutation waiting, screenshots, replay (`--reproduce`), and shrinking. | Scoping the run, writing minimal `extract()` state signatures, and judging visuals. | Fast, $0-token, reproducible chaos exploration. |
-| **3. DOM-State Visual Slicing** | `scripts/slice-bombadil-trace.mjs` collapses hundreds of trace states into 1 representative frame per unique DOM state (plus all violations). | Comparing each unique frame + DOM JSON against the static Visual Contract. | Eliminate token waste on redundant screenshots and catch DOM-to-visual contradictions. |
+| **3. DOM-State Visual Slicing** | `scripts/slice-bombadil-trace.ts` collapses hundreds of trace states into 1 representative frame per unique DOM state (plus all violations). | Comparing each unique frame + DOM JSON against the static Visual Contract. | Eliminate token waste on redundant screenshots and catch DOM-to-visual contradictions. |
 | **4. Proven Abstractions** | Custom Bombadil temporal properties (`always`, `eventually`) and targeted geometry checks promoted from real bugs. | Novel edge-case discovery, intent-vs-bug judgment, and root-cause mapping. | Harden only the rules proven to generalize across real runs. |
 
 ---
@@ -33,7 +33,7 @@ See [`docs/agent-flow.md`](docs/agent-flow.md) for the full living workflow diag
 flowchart TD
     IN[Scope Inputs<br/>target URL, scope / PR diff, guardrails] --> S1[1. Static Analysis - Agentic<br/>Read code -> Visual Contract +<br/>minimal Bombadil extract spec]
     S1 --> S2[2. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless<br/>Rust speed, $0 tokens]
-    S2 --> S3[3. State-Scoped Triage - Deterministic<br/>scripts/slice-bombadil-trace.mjs<br/>Deduplicate frames by extracted DOM state]
+    S2 --> S3[3. State-Scoped Triage - Deterministic<br/>scripts/slice-bombadil-trace.ts<br/>Deduplicate frames by extracted DOM state]
     S3 --> S4[4. Code + State Grounded Review - Agentic<br/>VLM inspects unique frames + DOM JSON<br/>against Visual Contract]
     S4 --> S5[5. Confirmed Bug Report<br/>Bombadil --reproduce command + frame +<br/>implicated component]
 ```
@@ -50,15 +50,15 @@ churn/
 ├── references/
 │   └── visual-invariants.md             # High-signal defect taxonomy (anti-nitpick guide)
 ├── scripts/
-│   ├── slice-bombadil-trace.mjs         # Exports Bombadil trace & deduplicates frames by DOM state
-│   └── geometry-audit.mjs               # Optional browser-side geometry check for ad-hoc Playwright runs
+│   ├── slice-bombadil-trace.ts         # Exports Bombadil trace & deduplicates frames by DOM state
+│   └── geometry-audit.ts               # Optional browser-side geometry check for ad-hoc Playwright runs
 ├── templates/
 │   └── bombadil-spec.template.ts        # Minimal Bombadil spec with VLM-scoping extract()
 ├── evals/
 │   └── sandbox/                         # Local zero-dep target app for evals (`npm run sandbox`)
 └── tests/
     ├── fixtures/                        # Real Bombadil trace exports
-    └── slice-bombadil-trace.test.mjs    # `npm test`
+    └── slice-bombadil-trace.test.ts    # `npm test`
 ```
 
 ---
@@ -66,7 +66,7 @@ churn/
 ## Quickstart
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 22.18+ (runs the `.ts` scripts directly; no build step)
 - [Bombadil](https://antithesishq.github.io/bombadil/browser/2.1-installation.html) (`npm install --save-dev @antithesishq/bombadil` or native binary on macOS/Linux)
 - Any coding agent with vision support (Claude Code, Gemini CLI, Codex, etc.)
 

@@ -15,10 +15,10 @@ Contents of the slice: 6 unique `uiState` values, plus `noHorizontalOverflow` vi
 ## Regenerate
 
 ```bash
-node evals/sandbox/server.mjs &
+node evals/sandbox/server.ts &
 npx bombadil browser test --headless --time-limit 20s --width 390 --height 844 \
   --output-path .churn/spike/trace.bin http://127.0.0.1:4173 templates/bombadil-spec.template.ts
 npx bombadil trace .churn/spike/trace.bin --json --state 0..160 | gzip -9 -n > tests/fixtures/bombadil-0.9-sandbox-cart/trace.jsonl.gz
 ```
 
-Exploration is random, so a new run gives different indices and counts. Update the expectations in `tests/slice-bombadil-trace.test.mjs` to match.
+Exploration is random, so a new run gives different indices and counts. Update the expectations in `tests/slice-bombadil-trace.test.ts` to match.

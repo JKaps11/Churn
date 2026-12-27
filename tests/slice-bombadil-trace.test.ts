@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { parseTraceJsonl, sliceTrace } from '../scripts/slice-bombadil-trace.mjs';
+import { parseTraceJsonl, sliceTrace } from '../scripts/slice-bombadil-trace.ts';
 
 const FIXTURE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/bombadil-0.9-sandbox-cart');
 const entries = parseTraceJsonl(zlib.gunzipSync(fs.readFileSync(path.join(FIXTURE_DIR, 'trace.jsonl.gz'))).toString('utf8'));
@@ -26,10 +26,19 @@ test('slices a real Bombadil 0.9 trace into unique uiState frames and distinct v
     violationFrames.map((frame) => frame.violatedProperty),
     ['noHorizontalOverflow', 'noHorizontalOverflow']
   );
-  assert.ok(violationFrames.every((frame) => frame.domState.uiState.hasHorizontalOverflow));
-  assert.ok(manifest.frames.every((frame) => frame.screenshot && fs.existsSync(frame.screenshot)));
+  assert.ok(
+    violationFrames.every((frame) => {
+      const uiState = frame.domState.uiState;
+      return typeof uiState === 'object' && uiState !== null && !Array.isArray(uiState) && uiState.hasHorizontalOverflow === true;
+    })
+  );
+  assert.ok(manifest.frames.every((frame) => frame.screenshot !== null && fs.existsSync(frame.screenshot)));
 });
 
 test('fails loudly when the key extractor is missing instead of collapsing every state into one', () => {
   assert.throws(() => sliceTrace(entries, { keyExtractors: ['notAnExtractor'] }), /no snapshot named notAnExtractor/);
+});
+
+test('rejects trace lines that are not Bombadil 0.9 output', () => {
+  assert.throws(() => parseTraceJsonl('{"index":0,"url":"http://x/","snapshots":[]}'), /Line 1 .* has no "metadata"/);
 });
