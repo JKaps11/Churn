@@ -16,6 +16,7 @@ Parse the user's request against the Scope Input Contract:
 - **Required:** `target` (URL/route) and `scope` (feature, components, or `git diff`).
 - **Runtime:** The scripts are TypeScript run directly by Node, so check `node --version` is 22.18 or newer.
 - **Defaults:** Stay on the target origin (avoid destructive actions on non-local environments), mobile (`390x844`) or desktop (`1280x800`) viewport, `time_limit: 30s`.
+- **Build:** Test a production build when you can. A dev server adds its own controls (such as the Next.js developer tools button), and Bombadil clicks those too.
 - Only ask a clarifying question if you are genuinely blocked (missing reachable URL or required auth credentials).
 
 ## Phase 2: Static Code Analysis & Visual Contract
@@ -30,6 +31,7 @@ Save all artifacts under `.churn/<run-name>/`.
 ### Option A: Bombadil (Default Deterministic Explorer)
 1. Copy `templates/bombadil-spec.template.ts` to `.churn/<run-name>/spec.ts`.
 2. Customize the `uiState` `extract()` function with the DOM signals from your Visual Contract (and add any obvious temporal `always()` / `eventually()` invariants or `--allow-url` guardrails). Keep the `.named("uiState")` call and do not `export` the cell: Bombadil rejects exported extractor cells, and the slicer finds the state by that name. Only count elements that are actually rendered, and mask volatile text such as prices or timestamps, or every state looks unique.
+   Then read the scoped code for controls that send something out of the app or end the session (feedback, invites, payments, log out) and add them to `BLOCKED_CONTROLS`.
 3. Run Bombadil headlessly:
    ```bash
    mkdir -p .churn/<run-name>
@@ -41,14 +43,14 @@ Save all artifacts under `.churn/<run-name>/`.
      <target-url> \
      .churn/<run-name>/spec.ts
    ```
-   *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries. `--output-path` must be a fresh file in an existing directory. Exit code `2` means a property was violated; `1` means the run stalled or the spec failed to load.)*
+   *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries. `--output-path` must be a fresh file in an existing directory. Exit code `2` means a property was violated; `1` means the run stalled or the spec failed to load. If Chromium does not start in a container (`timed out while waiting for chrome/chromium`), add `--no-sandbox`, but only for an app you trust.)*
 4. Slice the trace by extracted DOM state so you only inspect unique states and violations:
    ```bash
    node scripts/slice-bombadil-trace.ts \
      --trace .churn/<run-name>/trace.bin \
      --out .churn/<run-name>/sliced
    ```
-   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON. Each distinct violation (property + DOM state) gets its own frame, and repeats are counted in `occurrences`. If your extractor has another name, pass `--key-extractors <name>[,<name>]`.
+   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON. Each distinct violation (property + DOM state) gets its own frame, and repeats are counted in `occurrences`. If your extractor has another name, pass `--key-extractors <name>[,<name>]`. If `runError` in the manifest is not `null`, Bombadil stopped early: fix the cause and run again before you review.
 
 ### Option B: Ad-Hoc Playwright (Escape Hatch)
 If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.ts` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.

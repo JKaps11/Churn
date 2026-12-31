@@ -41,6 +41,12 @@ export type TraceEntry = {
   screenshot_file?: string;
 };
 
+/** The parsed export. `runError` is why Bombadil stopped early, or null after a full run. */
+export type ParsedTrace = {
+  entries: TraceEntry[];
+  runError: string | null;
+};
+
 export type DomState = { pathname: string } & Record<string, Json>;
 
 export type ReviewFrame = {
@@ -260,16 +266,33 @@ function assertTraceEntry(value: unknown, lineNumber: number): asserts value is 
   if (metadata.violations !== undefined && !Array.isArray(metadata.violations)) fail('has a non-array "metadata.violations"');
 }
 
-export function parseTraceJsonl(rawJsonl: string): TraceEntry[] {
-  return rawJsonl
+/**
+ * Bombadil ends a trace with one record that is not a state: `{ action, error: { kind, message? } }`.
+ * The kind is `time_limit` after a full run.
+ */
+function isEndRecord(value: unknown): value is { error: Record<string, unknown> } {
+  return isRecord(value) && !('metadata' in value) && isRecord(value.error);
+}
+
+export function parseTraceJsonl(rawJsonl: string): ParsedTrace {
+  const records = rawJsonl
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line, lineIndex) => {
-      const parsed: unknown = JSON.parse(line);
-      assertTraceEntry(parsed, lineIndex + 1);
-      return parsed;
-    });
+    .map((line): unknown => JSON.parse(line));
+
+  let runError: string | null = null;
+  const last = records.at(-1);
+  if (isEndRecord(last)) {
+    records.pop();
+    if (last.error.kind !== 'time_limit') runError = String(last.error.message ?? last.error.kind);
+  }
+
+  const entries = records.map((record, recordIndex) => {
+    assertTraceEntry(record, recordIndex + 1);
+    return record;
+  });
+  return { entries, runError };
 }
 
 function exportTrace(bombadilBin: string, tracePath: string, screenshotsDir: string): string {
@@ -301,13 +324,15 @@ function main(): void {
     rawJsonl = exportTrace(args.bombadilBin, path.resolve(args.trace), screenshotsDir);
   }
 
-  const slice = sliceTrace(parseTraceJsonl(rawJsonl), {
+  const { entries, runError } = parseTraceJsonl(rawJsonl);
+  const slice = sliceTrace(entries, {
     keyExtractors: args.keyExtractors,
     maxFrames: args.maxFrames,
     screenshotsDir,
   });
   const manifest = {
     sourceTrace: path.resolve(args.trace || args.jsonl),
+    runError,
     ...slice,
     frames: slice.frames.map((frame) => ({
       ...frame,
@@ -323,6 +348,9 @@ function main(): void {
       `(${manifest.distinctViolationsFound} distinct violations across ${manifest.violatingStatesFound} states). ` +
       `Selected ${manifest.selectedForVisualReview} frames for VLM review: ${manifestPath}`
   );
+  if (runError !== null) {
+    console.warn(`Warning: Bombadil stopped early with "${runError}". This slice covers only part of the time limit.`);
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
