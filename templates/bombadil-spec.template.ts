@@ -1,14 +1,30 @@
-import { always } from "@antithesishq/bombadil";
-import { extract } from "@antithesishq/bombadil/browser";
+import { always, extract } from "@antithesishq/bombadil";
+import { actions } from "@antithesishq/bombadil/browser";
+import type { State } from "@antithesishq/bombadil/browser";
 
-// Re-export Bombadil's default autonomous actions (clicks, typing, scrolling, back nav)
-// and default properties (uncaught exceptions, console errors, etc.).
-export * from "@antithesishq/bombadil/browser/defaults";
+import { defaultActions } from "@antithesishq/bombadil/browser/defaults";
+
+// Bombadil's default properties (uncaught exceptions, console errors, etc.).
+export * from "@antithesishq/bombadil/browser/defaults/properties";
+
+/**
+ * Controls that Bombadil must never click, matched against the visible text and the
+ * accessible name. Add each control that ends the session, or that sends something to a
+ * person or an outside service.
+ */
+const BLOCKED_CONTROLS = /log ?out|sign ?out|report (a )?bug|bug report|send feedback|invite|pay now/i;
+
+/** Bombadil's default actions (clicks, typing, scrolling, back nav), less the blocked controls. */
+export const safeActions = defaultActions.filter((action) => {
+  if (typeof action !== "object" || !("Click" in action)) return true;
+  const { textContent, accessibleName } = action.Click.fingerprint;
+  return !BLOCKED_CONTROLS.test(`${textContent ?? ""} ${accessibleName ?? ""}`);
+});
 
 /**
  * Lightweight DOM state signature extracted on every Bombadil state transition.
  *
- * Used by `scripts/slice-bombadil-trace.mjs` to collapse hundreds of raw trace steps
+ * Used by `scripts/slice-bombadil-trace.ts` to collapse hundreds of raw trace steps
  * into 1 representative screenshot per unique logical UI state—and passed alongside
  * each screenshot to the vision judge to catch DOM-to-Visual contradictions.
  *
@@ -17,8 +33,13 @@ export * from "@antithesishq/bombadil/browser/defaults";
  * Do not `export` this cell: Bombadil treats every export as an action generator
  * or property and rejects extractor cells. `.named()` sets the key the snapshot is
  * recorded under in the trace.
+ *
+ * `extract` comes from the root package with an explicit `State` parameter because
+ * the browser driver's `extract` is typed as a plain `Cell`, which hides `.named()`
+ * even though it exists at runtime (Bombadil 0.9). `always` is only exported from
+ * the root package.
  */
-const uiState = extract((state) => {
+const uiState = extract((state: State) => {
   const doc = state.document;
   const win = state.window;
 
@@ -60,6 +81,19 @@ const uiState = extract((state) => {
     hasHorizontalOverflow,
   };
 }).named("uiState");
+
+/** Whether the app has rendered a control. False on a splash screen or a blank page. */
+const hasAppControl = extract((state: State) =>
+  Array.from(
+    state.document.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"]')
+  ).some((element) => element.getClientRects().length > 0)
+).named("hasAppControl");
+
+/**
+ * Keep waiting while the app loads. Bombadil's own `waitOnce` waits one time only, and then
+ * the run stops with "no actions available" if the page is still blank.
+ */
+export const waitForApp = actions(() => (hasAppControl.current ? [] : ["Wait"]));
 
 /**
  * Example deterministic layout invariant checked on every transition.

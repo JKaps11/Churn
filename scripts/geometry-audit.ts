@@ -1,10 +1,20 @@
+export type GeometryViolation = {
+  type: 'horizontal-overflow' | 'broken-image' | 'clipped-control' | 'overlapping-controls';
+  detail: string;
+};
+
+/** The one Playwright `Page` method this needs, so churn doesn't depend on Playwright. */
+export type EvaluatingPage = {
+  evaluate<Result>(pageFunction: () => Result | Promise<Result>): Promise<Result>;
+};
+
 /**
  * Runs inside page.evaluate() to catch deterministic layout defects.
  * Returns an array of structured violation objects.
  */
-export async function runGeometryAudit(page) {
+export async function runGeometryAudit(page: EvaluatingPage): Promise<GeometryViolation[]> {
   return page.evaluate(() => {
-    const violations = [];
+    const violations: GeometryViolation[] = [];
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
@@ -30,7 +40,7 @@ export async function runGeometryAudit(page) {
 
     // 3. Interactive controls clipped off-screen or overlapping each other
     const interactiveSelector = 'button, a[href], input, select, textarea, [role="button"]';
-    const visibleControls = [];
+    const visibleControls: { element: Element; label: string; rect: DOMRect }[] = [];
 
     for (const element of document.querySelectorAll(interactiveSelector)) {
       const style = window.getComputedStyle(element);
@@ -61,11 +71,8 @@ export async function runGeometryAudit(page) {
     }
 
     // 4. Pairwise overlap check on sibling/unrelated interactive controls
-    for (let i = 0; i < visibleControls.length; i++) {
-      for (let j = i + 1; j < visibleControls.length; j++) {
-        const first = visibleControls[i];
-        const second = visibleControls[j];
-
+    for (const [i, first] of visibleControls.entries()) {
+      for (const second of visibleControls.slice(i + 1)) {
         // Ignore parent-child nesting (e.g., an icon button inside a card link)
         if (first.element.contains(second.element) || second.element.contains(first.element)) {
           continue;
