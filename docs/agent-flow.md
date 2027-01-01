@@ -18,6 +18,7 @@ Only `target` and `scope` are required. Everything else has safe defaults so the
 | **`auth / setup`** | No | Cookies (`--cookie`), headers (`--header`), or local seed steps. | Unauthenticated / local dev session. |
 | **`viewports`** | No | Viewport dimensions to test. | Mobile (`390x844`) and/or Desktop (`1280x800`). |
 | **`time_limit`** | No | Time cap for Bombadil exploration. | `30s` per viewport. |
+| **`directed_limit`** | No | Page time for all directed tests together. | `60s`. |
 | **`execution_mode`** | No | Force `bombadil` or `ad-hoc` Playwright. | Default to `bombadil`; fall back to `ad-hoc` when a flow requires custom Playwright orchestration. |
 
 ---
@@ -28,7 +29,7 @@ Only `target` and `scope` are required. Everything else has safe defaults so the
 flowchart TD
     IN[Scope Inputs<br/>target, scope, guardrails, auth, viewports, time_limit] --> PRE[1. Preflight & Intake - Agentic<br/>Apply defaults, confirm target URL reachable,<br/>ask ONLY if blocked by missing target/auth]
 
-    PRE --> STATIC[2. Static Code Analysis - Agentic<br/>Read scoped components / git diff<br/>Output: Visual Contract + High-Risk States]
+    PRE --> STATIC[2. Static Code Analysis - Agentic<br/>Read scoped components / git diff<br/>Output: Visual Contract + Suspects + Coverage list]
 
     STATIC --> MODE{3. Choose Exploration Engine - Agentic}
 
@@ -42,7 +43,9 @@ flowchart TD
     B3 --> REVIEW[5. Code + DOM Grounded Visual Review - Agentic<br/>Inspect manifest frames + extracted DOM JSON<br/>against Visual Contract & visual-invariants.md]
     P2 --> REVIEW
 
-    REVIEW --> SHRINK{Violation Found in Bombadil?}
+    REVIEW --> DIRECTED[5a. Directed Tests - Agentic<br/>Short scripts on scripts/directed-test.ts prove or clear<br/>each open suspect, unclear frame and unreached screen]
+
+    DIRECTED --> SHRINK{Violation Found in Bombadil?}
     SHRINK -->|Yes, optional| S1[6a. Minimize Trace - Optional Script<br/>bombadil browser shrink --headless --trace]
     SHRINK -->|No / Visual-only| REPORT
     S1 --> REPORT[6. Confirmed Bug Report - Agentic<br/>Repro command / state index, frame,<br/>DOM-vs-Visual contradiction, component file]
