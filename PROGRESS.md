@@ -37,7 +37,17 @@ One round changes one thing in Churn.
 
 | Round | Date | Change | Practice found (of 7) | Held-out found (of 3) | False alarms | Frames reviewed | Tokens | Real bugs confirmed | Kept? |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | | Baseline score | | | | | | | |
+| 1 | 2026-12-31 | Baseline score | 7, 7, 7 | 2, 3, 2 | 1, 0, 1 | 80, 65, 101 | 402k, 541k, 384k | 7 | n/a |
+
+Each cell gives the three runs. Tokens are the total that the harness reported for the reviewers of both pages.
+
+## Round 1: what the baseline shows
+
+- **The exam is too easy.** The practice score is at the maximum, so it cannot show an improvement. The next exam needs harder bugs.
+- **The score is not Churn's alone.** The reviewers repaired Churn during the runs: they wrote their own extractors, filters and wait rules. A control run without Churn is necessary to show what Churn adds.
+- **The pictures gave little of the evidence.** In four of the six page runs, all app screenshots showed only a part of the page. The reviewers used the DOM state and the source code instead.
+- **The real result is the 7 real bugs.** They were not planted, and each one reproduces in the unmodified app. Three of them were reproduced only with a slowed server.
+- The held-out bugs were also scored in this round, to get a baseline.
 
 ## Round 0: make Churn run on a real app
 
@@ -54,13 +64,18 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 
 | # | Found in round | Defect | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | 0 | The run stops with `no actions available` while the app still loads | Fixed: `waitForApp` in the template |
+| 1 | 0 | The run stops with `no actions available` while the app still loads | Partly fixed: `waitForApp` covers a blank page, but 2 of 6 runs in round 1 stopped while a dialog closed |
 | 2 | 0 | On a Next.js dev server, Bombadil clicks the developer tools button and not the app | Documented: test a production build |
 | 3 | 0 | The slicer fails on the end record of a trace. The fixture did not show this, because it was exported with `--state 0..160` | Fixed, with tests |
 | 4 | 0 | `SKILL.md` does not mention `--no-sandbox`, which some containers need for Chromium to start | Fixed |
 | 5 | 0 | `npm test` fails on Node 22 | Fixed in #6, which is not on `master` yet |
 | 6 | 0 | Bombadil can press buttons that send something out of the app, such as a bug report form | Fixed: `BLOCKED_CONTROLS` in the template |
-| 7 | 0 | Bombadil reloads often, and 59 of 128 states had no app control on the screen | Open: first candidate for a round |
+| 7 | 0 | Bombadil reloads often, and 59 of 128 states had no app control on the screen | Open |
+| 8 | 1 | With full Chromium, screenshots are 780x437 although the page is 1280x800 | Open: first candidate for round 2. `--chrome-variant headless-shell` gave 1280x800 in a test |
+| 9 | 1 | A screenshot can be one step behind the DOM state, so the slicer pairs the wrong picture and state (6 of 6 runs) | Open |
+| 10 | 1 | One violation that stays active fills the 25-frame limit and hides other unique states (4 of 6 runs) | Open |
+| 11 | 1 | The default actions resize the viewport, which overrides `--width` and `--height` (4 of 6 runs) | Open |
+| 12 | 1 | There is no warning when a selector in the spec never matches (2 of 6 runs) | Open |
 
 ## How the issues fit
 
