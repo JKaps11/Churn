@@ -35,14 +35,16 @@ Save all artifacts under `.churn/<run-name>/`.
 3. Run Bombadil headlessly:
    ```bash
    mkdir -p .churn/<run-name>
+   export CHROME=<path to chrome-headless-shell>
    npx bombadil browser test \
-     --headless \
+     --chrome-variant headless-shell \
      --time-limit 30s \
      --width 390 --height 844 \
      --output-path .churn/<run-name>/trace.bin \
      <target-url> \
      .churn/<run-name>/spec.ts
    ```
+   Use `headless-shell`: it draws one frame for each step, so each screenshot is full size and matches its DOM state. Full Chromium crops the screenshots and can lag one step behind. Bombadil does not find the binary by itself, so set `CHROME`: look for `chrome-headless-shell` in the Playwright browser folder (`~/.cache/ms-playwright`, or `$PLAYWRIGHT_BROWSERS_PATH`), or install it with `npx playwright install chromium-headless-shell`. If you must use full Chromium, replace the variant with `--headless`, and do not trust a screenshot that contradicts its DOM state until the next frame confirms it.
    *(Pass `--cookie` or `--header` for authenticated routes, and `--allow-url` to constrain navigation boundaries. `--output-path` must be a fresh file in an existing directory. Exit code `2` means a property was violated; `1` means the run stalled or the spec failed to load. If Chromium does not start in a container (`timed out while waiting for chrome/chromium`), add `--no-sandbox`, but only for an app you trust.)*
 4. Slice the trace by extracted DOM state so you only inspect unique states and violations:
    ```bash
@@ -50,7 +52,7 @@ Save all artifacts under `.churn/<run-name>/`.
      --trace .churn/<run-name>/trace.bin \
      --out .churn/<run-name>/sliced
    ```
-   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON. Each distinct violation (property + DOM state) gets its own frame, and repeats are counted in `occurrences`. If your extractor has another name, pass `--key-extractors <name>[,<name>]`. If `runError` in the manifest is not `null`, Bombadil stopped early: fix the cause and run again before you review.
+   This exports screenshots via `bombadil trace --json --screenshots` and writes `review-manifest.json` pairing each unique state's representative screenshot with its extracted DOM JSON. Each distinct violation (property + DOM state) gets its own frame, and repeats are counted in `occurrences`. If your extractor has another name, pass `--key-extractors <name>[,<name>]`. If `runError` in the manifest is not `null`, Bombadil stopped early: fix the cause and run again before you review. With `headless-shell`, `previous begin frame still pending` is a Bombadil fault and not a fault in the app: run again.
 
 ### Option B: Ad-Hoc Playwright (Escape Hatch)
 If Bombadil is unavailable or the workflow requires custom orchestration that does not fit Bombadil cleanly (multi-tab coordination, custom drag choreography, native wrappers), write a targeted ad-hoc Playwright script or inspect live via Playwright MCP. You may import `scripts/geometry-audit.ts` (`runGeometryAudit(page)`) for free overflow/clipping/overlap checks.

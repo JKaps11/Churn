@@ -14,9 +14,24 @@ export * from "@antithesishq/bombadil/browser/defaults/properties";
  */
 const BLOCKED_CONTROLS = /log ?out|sign ?out|report (a )?bug|bug report|send feedback|invite|pay now/i;
 
-/** Bombadil's default actions (clicks, typing, scrolling, back nav), less the blocked controls. */
+/** Whether the app has rendered a control. False on a splash screen or a blank page. */
+const hasAppControl = extract((state: State) =>
+  Array.from(
+    state.document.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"]')
+  ).some((element) => element.getClientRects().length > 0)
+).named("hasAppControl");
+
+/**
+ * Bombadil's default actions (clicks, typing, scrolling, back nav), less the blocked controls
+ * and the viewport changes, which would override `--width` and `--height`.
+ *
+ * Back, forward and reload need a rendered app. On a page that is still loading they start the
+ * load again, and the run then never gets past the splash screen.
+ */
 export const safeActions = defaultActions.filter((action) => {
-  if (typeof action !== "object" || !("Click" in action)) return true;
+  if (typeof action !== "object") return action === "Wait" || hasAppControl.current;
+  if ("SetViewport" in action) return false;
+  if (!("Click" in action)) return true;
   const { textContent, accessibleName } = action.Click.fingerprint;
   return !BLOCKED_CONTROLS.test(`${textContent ?? ""} ${accessibleName ?? ""}`);
 });
@@ -81,13 +96,6 @@ const uiState = extract((state: State) => {
     hasHorizontalOverflow,
   };
 }).named("uiState");
-
-/** Whether the app has rendered a control. False on a splash screen or a blank page. */
-const hasAppControl = extract((state: State) =>
-  Array.from(
-    state.document.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"]')
-  ).some((element) => element.getClientRects().length > 0)
-).named("hasAppControl");
 
 /**
  * Keep waiting while the app loads. Bombadil's own `waitOnce` waits one time only, and then
