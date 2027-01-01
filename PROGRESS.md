@@ -19,7 +19,7 @@ One round changes one thing in Churn.
 
 - 10 known bugs in a pinned commit of a real app. Exam v1 (round 1) was too easy. Exam v2 (from round 2) has harder bugs: the cause is often outside the reviewed folder, or the bug needs special data or a sequence of steps. Scores of different exams cannot be compared.
 - The bugs are old bugs put back, and planted bugs. They cover the three groups in #2: runtime or logic, pure visual, and DOM against visual.
-- 3 decoys: correct behavior that looks like a bug. A report of a decoy is a false alarm.
+- Decoys (3 in v1, 5 in v2): correct behavior that looks like a bug. A report of a decoy is a false alarm.
 - 7 practice bugs, scored each round. 3 held-out bugs, scored each third round, to show if Churn only learned the practice bugs.
 - 3 runs for each score, because exploration is random. A new database for each run. Report the mean and the spread.
 - The time limit, the viewport and the review model stay the same between rounds.
@@ -48,7 +48,12 @@ Each cell gives the three runs, and a run covers two pages. "Real bugs" are not 
 
 **The result.** With about the same browser time (56 to 97 seconds for each page), the control found more planted bugs (26 of 30, Churn 19 of 30) and about twice as many real bugs. It used about one third less output.
 
-**Why Churn lost.** On one page, both found all five planted bugs in each run. On the other page Churn missed planted bugs 11 times. All 11 were lost at **reach**: the random exploration never did the necessary steps. In two cases the reviewer saw the bug in the code, but had no recorded evidence. The control read the code, made a list of suspects, and tested each one with a short script.
+**Why Churn lost.** On one page, both found all five planted bugs in each run. On the other page Churn missed planted bugs 11 times. Checked in the traces:
+
+- **8 were lost at reach.** The right screen was often there, but the exploration did not do the step that shows the bug. Example: a dead button was on the screen in 15, 49 and 130 states, and was never clicked. In two of the 8 the reviewer saw the bug in the code, but had no recorded evidence.
+- **3 were lost after reach.** They are one visual bug in a shared dialog style, and every run opened a dialog with it. In runs 1 and 2 (**review**) the reviewer opened a picture that shows it, and did not report it. In run 3 (**slice**) the only picture that the slicer kept is from the middle of the opening animation.
+
+The control read the code, made a list of suspects, and tested each one with a short script.
 
 **What only Churn found.** Six of the real bugs were found by Churn and never by the control. They need an unusual sequence, or a browser with visible scrollbars. So the random exploration adds something, but it is not enough alone.
 
@@ -69,7 +74,7 @@ The cost: `headless-shell` sometimes stops early with a Bombadil error. That hap
 
 ## Next step
 
-Give Churn a directed phase: after the exploration, take each suspect from the code review and test it with a short script. Keep the random exploration for what the code does not show.
+Give Churn a directed phase: after the exploration, take each suspect from the code review and test it with a short script. Keep the random exploration for what the code does not show. This is for the 8 misses at reach. For the other 3, keep a settled frame of each state (defect 16).
 
 ## Round 1: what the baseline shows
 
@@ -109,7 +114,7 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 | 13 | 2 | `headless-shell` stops early with `previous begin frame still pending` | Documented: run again, then use full Chromium |
 | 14 | 2 | Bombadil offers only controls that can receive a click, so a visible button that is dead is never tested | Open. A DOM check for covered or dead buttons could find these without a model |
 | 15 | 2 | The default actions do not double-click a row, sort, right-click or choose from a hover menu. Each reviewer wrote these by hand | Open |
-| 16 | 2 | The slicer keeps the first frame of each state, which is often in the middle of an animation (4 of 6 page runs) | Open |
+| 16 | 2 | The slicer keeps the first frame of each state, which is often in the middle of an animation. It hid one planted bug in round 2 | Open |
 | 17 | 2 | The exploration leaves the target page through the sidebar. In one test run, 0 of 339 states were on it | Open |
 
 ## How the issues fit
