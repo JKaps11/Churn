@@ -51,7 +51,7 @@ Each cell gives the three runs, and a run covers two pages. "Real bugs" are not 
 
 **The question.** Is Churn better than the same reviewer without Churn, or is it only good at exam v2? Rounds 3 to 5 changed Churn while the bugs of exam v2 were known.
 
-**The new exam.** Exam v3 has 10 new bugs (7 practice, 3 held-out) and 5 decoys, on two pages that no earlier round used. An independent agent makes them. It does not know about Churn. The person who changes Churn does not read the answer key before all the reports are in.
+**The new exam.** Exam v3 has 10 new bugs (7 practice, 3 held-out) and 4 decoys, on two pages that no earlier round used. An independent agent makes them. It does not know about Churn. A second agent checks the exam before the runs: all 10 bugs are fair, and it removed a fifth decoy that was not clear. The person who changes Churn does not read the answer key before all the reports are in.
 
 **The runs.** Three runs of Churn in its default mode, and three runs of the control. A run covers both pages, with a new database, 90 seconds of page time for each page, and the same model and viewport. Churn does not change before the runs are complete.
 
