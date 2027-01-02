@@ -43,6 +43,7 @@ One round changes one thing in Churn.
 | 2 | v2 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 2, 2 | 0, 0, 0 | 12, 16, 15 | 68k, 75k, 73k | n/a |
 | 3 | v2 | Directed tests of suspects from the code; 30 s exploration and 60 s directed tests | 7, 7, 6 | 2, 2, 2 | 0, 0, 0 | 15, 16, 11 | 94k, 94k, 95k | Yes, see below |
 | 4 | v2 | No exploration: 90 s of directed tests | 6, 6, 7 | 3, 3, 3 | 0, 0, 0 | 10, 14, 15 | 76k, 80k, 81k | As an option, not as the default |
+| 5 | v2 | A directed script stops at its first failed step and says why (no exploration) | 6, 7, 7 | 3, 3, 3 | 0, 0, 0 | 16, 12, 11 | 78k, 71k, 71k | Yes. The default did not change, see below |
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
@@ -51,6 +52,23 @@ Each cell gives the three runs, and a run covers two pages. "Real bugs" are not 
 **The change.** A directed script now stops at its first failed step. The message gives the full reason, and the role and name of each control on the page. A step can go on after a failure only if the script says so (`mayFail`). All other things are the same as in round 4.
 
 **The rule for this round.** Set before the runs, and the same as in round 4: if the `directed` mode finds at least 26 of 30 planted bugs, and a mean of at least 14 real bugs for each run, it becomes the default, and the exploration becomes optional.
+
+**The result.** The planted bugs are the best score up to now: 29 of 30. The mean of the real bugs is 13, so the rule is not met, and the default does not change.
+
+| | Round 3, with exploration | Round 4, directed | Round 5, directed | Control |
+| :--- | :--- | :--- | :--- | :--- |
+| Planted bugs found | 26 of 30 | 28 of 30 | **29 of 30** | 26 of 30 |
+| Real bugs, mean for each run | **14** | 13 | 13 | 14.3 |
+| Output tokens, mean for each run | 94k | 79k | 73k | 72k |
+| Reviewer time, mean for each run | 24 minutes | 15 minutes | 17 minutes | 14 minutes |
+
+**What the change did.** Failed steps went from 61 of 342 to 18 of 302, and no script went on after a failure. The output is now the same as that of the control.
+
+**What was missed.** One practice bug in one run. The reviewer had it on the list, but the page time was used.
+
+**The second condition was too fine for this exam.** The real bugs for each run go from 10 to 16 in the same mode, so three runs cannot show a difference of one bug. The source of the evidence tells more: in round 3, only 5 of 69 defects had evidence from the exploration alone, and the control found those 5 without it.
+
+**The exam is now almost at its maximum.** It cannot show much more improvement, and its bugs are known to the person who changes Churn. The next score needs new bugs.
 
 ## Round 4: is the random exploration necessary?
 
@@ -117,6 +135,10 @@ The cost: `headless-shell` sometimes stops early with a Bombadil error. That hap
 
 **One open question.** The finding "the canvas goes blank", a false alarm in round 1, also occurs in the unmodified app. But it was seen only when Bombadil controls the browser: 248 tries with normal mouse input did not show it. It is not counted as a bug or as a false alarm in round 2.
 
+## Next step
+
+Make exam v3 with new planted bugs and, if possible, a second app. Then score Churn and a new control on it.
+
 ## Round 1: what the baseline shows
 
 - **The exam is too easy.** The practice score is at the maximum, so it cannot show an improvement. The next exam needs harder bugs.
@@ -157,10 +179,13 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 | 15 | 2 | The default actions do not double-click a row, sort, right-click or choose from a hover menu. Each reviewer wrote these by hand | Less important since round 3: directed tests do these steps |
 | 16 | 2 | The slicer keeps the first frame of each state, which is often in the middle of an animation. It hid one planted bug in round 2 | Open |
 | 17 | 2 | The exploration leaves the target page through the sidebar. In one test run, 0 of 339 states were on it | Open |
-| 18 | 3 | Failed steps use up the page time: 24 of 214 directed steps failed, most often because of a wrong selector. One run lost 18 of its 60 seconds. In round 4 it was 61 of 342 | Open, next |
-| 19 | 3 | `directed-test.ts` cuts a failure message to three lines, which hides the element that blocked a click. In round 4, a dead button looked like a wrong selector for this reason | Open, next |
+| 18 | 3 | Failed steps use up the page time: 24 of 214 directed steps failed, most often because of a wrong selector. One run lost 18 of its 60 seconds. In round 4 it was 61 of 342 | Fixed in round 5: the script stops (18 of 302) |
+| 19 | 3 | `directed-test.ts` cuts a failure message to three lines, which hides the element that blocked a click. In round 4, a dead button looked like a wrong selector for this reason | Fixed in round 5 |
 | 20 | 3 | A run on an error page ends with exit code 0, like a good run | Open |
 | 21 | 4 | A step is recorded after 350 ms without a change, but an autosave can start later, so its errors land on the next step | Open |
+| 22 | 5 | `SKILL.md` says that a failed step is most often a wrong selector. But a click that another element blocks can be a real defect | Open |
+| 23 | 5 | If one row of a list changes, the step output prints the full list again | Open |
+| 24 | 5 | Each reviewer writes the same checks by hand: overlap, cut-off and alignment of elements | Open |
 
 ## How the issues fit
 
