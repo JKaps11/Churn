@@ -63,7 +63,7 @@ export async function openDirectedTest<State = null>({
   name,
   observe,
   viewport = { width: 1280, height: 800 },
-  limitSeconds = 60,
+  limitSeconds = 90,
 }: DirectedTestOptions<State>) {
   const secondsBefore = readUsedSeconds(runDir);
   // A page cannot load and be recorded in less than a second.

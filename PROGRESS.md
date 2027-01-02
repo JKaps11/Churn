@@ -62,6 +62,8 @@ Each cell gives the three runs, and a run covers two pages. "Real bugs" are not 
 | Output tokens, mean for each run | 94k | 79k | 73k | 72k |
 | Reviewer time, mean for each run | 24 minutes | 15 minutes | 17 minutes | 14 minutes |
 
+**The decision after the round.** The owner made the `directed` mode the default, although the rule was not met. The reasons are the better score for planted bugs, the lower cost, and the two paragraphs at the end of this section. The exploration stays as an option.
+
 **What the change did.** Failed steps went from 61 of 342 to 18 of 302, and no script went on after a failure. The output is now the same as that of the control.
 
 **What was missed.** One practice bug in one run. The reviewer had it on the list, but the page time was used.
