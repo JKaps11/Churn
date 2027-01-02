@@ -46,8 +46,48 @@ One round changes one thing in Churn.
 | 5 | v2 | A directed script stops at its first failed step and says why (no exploration) | 6, 7, 7 | 3, 3, 3 | 0, 0, 0 | 16, 12, 11 | 78k, 71k, 71k | Yes. The default did not change, see below |
 | 6 | v3 | None: Churn as it was after round 5, on new bugs and new pages | 6, 6, 6 | 3, 3, 3 | 0, 0, 0 | 12, 12, 13 | 63k, 59k, 56k | n/a |
 | 6 | v3 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 3, 3 | 0, 0, 0 | 20, 14, 15 | 58k, 52k, 58k | n/a |
+| 7 | v3 | The page clock starts when the data is loaded, no waiting for decoration, the surest suspects first | 7, 6, 7 | 3, 3, 3 | 0, 0, 0 | 18, 18, 21 | 75k, 74k, 72k | Yes, but the rule is not met, see below |
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
+
+## Round 7: use the page time better
+
+**The cause.** In round 6, a correct suspect was not tested in three of three runs, because the page time was used. The scripts of round 6 were replayed with a timer in each step. Waiting used about 70% of the page time:
+
+- The clock started at the `load` event, while the app still loaded its data: about 11 of the 90 seconds.
+- After a click on a button, the script waited for a decorative glow of 2 seconds that the component library adds: 6 to 11 seconds.
+- Waiting for slow answers of the server: about 11 seconds on the heavier page. This is correct, so it stays.
+
+**The change.** The clock starts when the network is quiet, which is the same rule that the control always had. An animation longer than one second counts as decoration. `SKILL.md` gives an order for the tests: first the suspects that the code already shows and that only a sequence of steps can prove, last the coverage items. The same scripts now use 289 seconds and not 430, which is 33% less.
+
+**The score for this round.** The two pages of exam v3 have 32 known bugs: 10 planted and 22 real. Three runs can find 96. In round 6, Churn found 64 and the control found 77.
+
+**The rule for this round.** Set before the runs:
+
+- Three new runs of Churn on exam v3. The control does not run again, because nothing changed for it.
+- One judge scores the 6 new reports and the 6 control reports of round 6 together, and does not know which is which.
+- If Churn finds at least as many as the control in that scoring, the work on Churn goes on. If not, Churn gets no more features, and only the parts that help a reviewer stay.
+- The 32 bugs come from the reports of round 6, so this is a small advantage for the control. New real bugs are reported, but they do not decide.
+
+**The result.** The rule is not met. Churn found 71 of 96, and the control found 77. So Churn gets no new features for now.
+
+| Three runs together | Churn, round 6 | Churn, round 7 | Control |
+| :--- | :--- | :--- | :--- |
+| Known bugs found, of 96 (**this decides**) | 64 | 71 | **77** |
+| Planted bugs, of 30 | 27 | **29** | 28 |
+| Real bugs that are not on the list | 0 | **15** | 0 |
+| Everything together | 64 | **86** | 77 |
+| False alarms | 0 | 0 | 0 |
+| Output tokens, mean for each run | 59k | 73k | **56k** |
+| Reviewer time, mean for each run | 12 minutes | 14 minutes | 12 minutes |
+
+**The list was not fair, and more than expected.** The list of 32 has each bug that the control found in round 6, but it cannot have a bug that only the new runs found. Churn found 10 such bugs, 15 times in total. All 10 reproduce in the unmodified app. With them, Churn is ahead: 86 and 77. This comparison was made after the runs, so it is a reason for a new test, and not a pass.
+
+**What the change did.** In the same page time, the reviewers recorded 395 steps, and 228 in round 6. The hard practice bug that Churn missed in three of three runs was found in three of three runs. Most of the 10 new bugs need a long sequence of steps.
+
+**The price.** More steps give more output to read: 73k tokens for each run, which is 30% more than the control. For each bug found, that is 2.6k tokens for Churn and 2.2k for the control.
+
+**What Churn still misses.** Five bugs that one or two runs of the control found, and no run of Churn in this round: four are about looks or the keyboard, and one is a field that loses a part of its text.
 
 ## Round 6: a new exam, for Churn and for the control
 
@@ -174,7 +214,7 @@ The cost: `headless-shell` sometimes stops early with a Bombadil error. That hap
 
 ## Next step
 
-Make Churn use its page time better: start the clock when the page is ready, and test the most important suspects first. Then score it on all 32 known bugs of exam v3, against the control of round 6.
+The owner decides: stop here, or do one last comparison that is fair for both sides. That comparison changes nothing in Churn. Both sides run again on two new pages, without planted bugs, and the score is the number of real bugs that reproduce, from the reports of both sides together.
 
 ## Round 1: what the baseline shows
 
@@ -223,10 +263,14 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 | 22 | 5 | `SKILL.md` says that a failed step is most often a wrong selector. But a click that another element blocks can be a real defect | Open |
 | 23 | 5 | If one row of a list changes, the step output prints the full list again | Open |
 | 24 | 5 | Each reviewer writes the same checks by hand: overlap, cut-off and alignment of elements | Open |
-| 25 | 6 | The page time starts at the `load` event, before the app shows its data. Each script loses 1.6 to 3.6 seconds, and the first recorded step can show an empty page | Open |
-| 26 | 6 | The suspects have no order of importance. In three of three runs, a correct suspect was not tested because the page time was used | Open |
+| 25 | 6 | The page time starts at the `load` event, before the app shows its data. Each script loses 1.6 to 3.6 seconds, and the first recorded step can show an empty page | Fixed in round 7, with a test |
+| 26 | 6 | The suspects have no order of importance. In three of three runs, a correct suspect was not tested because the page time was used | Fixed in round 7: `SKILL.md` gives an order |
 | 27 | 6 | There is no helper to fail or delay a request. Each reviewer writes it by hand, and a request that is held on purpose costs 3 seconds of waiting for each step | Open |
-| 28 | 6 | The action limit of 2 seconds is too short for a page that draws a large grid: two runs lost a script after a good click | Open |
+| 28 | 6 | The action limit of 2 seconds is too short for a page that draws a large grid: two runs lost a script after a good click | Less important since round 7: the clock and the first click wait for the data |
+| 29 | 7 | After a click on a button, a step waits for a decorative animation of 2 seconds | Fixed in round 7, with a test |
+| 30 | 7 | The icon of a button is part of its accessible name, so an exact name fails. Three of six runs lost a step to this | Open |
+| 31 | 7 | The tooltip of the last clicked button can cover the next target and stop the script | Open |
+| 32 | 7 | A `waitForResponse` that times out in a step can end the script with a raw Node error, without the reason and the list of controls. Reported by one reviewer, not reproduced | Open |
 
 ## How the issues fit
 

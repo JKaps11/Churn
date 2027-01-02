@@ -78,7 +78,13 @@ Specifically hunt for:
 - **Contract violations** (e.g., contradictory states shown simultaneously).
 
 ## Phase 5: Directed Tests
-1. **Choose what to test.** Take the suspects first, then the coverage items. After an exploration, leave out what the trace already proved or cleared, and add the frames from Phase 4 that you were not sure about.
+1. **Choose what to test, and in which order.** The page time ends before a long list does, so sort the suspects before you write a script:
+   1. Suspects where the code already shows the wrong result and only a sequence of steps can prove it, and suspects that lose or change a user's work. No other test finds these by accident.
+   2. Other suspects about a wrong state, value or message.
+   3. Suspects about looks. Many of them show in the screenshots of the steps above, so look there before you write a separate test.
+   4. Coverage items.
+
+   After an exploration, leave out what the trace already proved or cleared, and add the frames from Phase 4 that you were not sure about.
 2. **Write short scripts** in `.churn/<run-name>/directed/`, and run each one with `node`:
    ```ts
    import { openDirectedTest } from '../../../scripts/directed-test.ts';
@@ -94,7 +100,7 @@ Specifically hunt for:
    await close();
    ```
    `page` is a Playwright page. Each `step` waits until the page is still, then saves a screenshot, the observed state, and new errors in `directed/<name>/`, and prints what changed.
-3. **Use the page time well.** All scripts of a run share `limitSeconds` (default 90; if your `directed_limit` is different, pass it in each script). Test several suspects in one script, and split long flows, because a script stops at its first failed step: the steps after it would only wait for a screen that is not there. The message gives the reason and the names of the controls on the page. Correct the selector, remove the steps that are done, and run the script again. Put setup clicks together in one step. If the failure itself can be the answer of the test, pass `{ mayFail: true }` as the third argument of `step`.
+3. **Use the page time well.** All scripts of a run share `limitSeconds` (default 90; if your `directed_limit` is different, pass it in each script). The clock starts when the page has loaded its data. When half of the time is used, compare `suspects.md` with what you tested, and do the first untested suspects of the list next. Test several suspects in one script, and split long flows, because a script stops at its first failed step: the steps after it would only wait for a screen that is not there. The message gives the reason and the names of the controls on the page. Correct the selector, remove the steps that are done, and run the script again. Put setup clicks together in one step. If the failure itself can be the answer of the test, pass `{ mayFail: true }` as the third argument of `step`.
 4. **Look at the screenshot** of each screen that you see for the first time, and review it with `references/visual-invariants.md` and your Visual Contract. Look for clipped, overlapping or broken elements, for pixels that do not agree with the DOM state, and for states that must not occur together. The DOM facts do not show what the pixels do.
 5. **Mark each suspect** in `suspects.md` as proved, cleared or not tested. A failed step is most often a wrong selector, not a defect.
 

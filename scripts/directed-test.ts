@@ -14,6 +14,10 @@ import { chromium, type Page, type Request } from 'playwright-core';
 const STILL_MS = 350;
 /** A page that never gets still is recorded after this time. */
 const MAX_SETTLE_MS = 3_000;
+/** A page with a stream never has a quiet network, so the clock starts after this time. */
+const MAX_LOAD_MS = 10_000;
+/** A longer animation is decoration, such as the glow of a clicked button. Menus and dialogs open faster. */
+const MAX_ANIMATION_MS = 1_000;
 /** A wrong selector must not use up the page time. */
 const ACTION_TIMEOUT_MS = 2_000;
 /** Enough to find the right name on a dense page. */
@@ -98,6 +102,8 @@ export async function openDirectedTest<State = null>({
   page.on('requestfailed', (request) => pendingRequests.delete(request));
 
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  // The app loads its data after the load event, and that time must not count as page time.
+  await page.waitForLoadState('networkidle', { timeout: MAX_LOAD_MS }).catch(() => {});
   const openedAt = Date.now();
   const openSeconds = () => (Date.now() - openedAt) / 1000;
 
@@ -124,7 +130,11 @@ export async function openDirectedTest<State = null>({
   const settle = async () => {
     const deadline = Date.now() + MAX_SETTLE_MS;
     do {
-      await page.evaluate(waitUntilStill, { stillMs: STILL_MS, maxMs: Math.max(0, deadline - Date.now()) });
+      await page.evaluate(waitUntilStill, {
+        stillMs: STILL_MS,
+        maxMs: Math.max(0, deadline - Date.now()),
+        maxAnimationMs: MAX_ANIMATION_MS,
+      });
     } while (pendingRequests.size > 0 && Date.now() < deadline);
   };
 
@@ -205,14 +215,22 @@ async function listControls(page: Page): Promise<string[]> {
 }
 
 /** Runs in the page. Resolves when nothing has changed or moved for `stillMs`, or after `maxMs`. */
-function waitUntilStill({ stillMs, maxMs }: { stillMs: number; maxMs: number }): Promise<void> {
+function waitUntilStill({
+  stillMs,
+  maxMs,
+  maxAnimationMs,
+}: {
+  stillMs: number;
+  maxMs: number;
+  maxAnimationMs: number;
+}): Promise<void> {
   const isMoving = () =>
     document.getAnimations().some(
       (animation) =>
         animation.playState === 'running' &&
-        // Spinners never end, and scroll-driven animations do not depend on time.
+        // Scroll-driven animations do not depend on time, and the end time of a spinner is Infinity.
         animation.timeline === document.timeline &&
-        animation.effect?.getComputedTiming().endTime !== Infinity
+        Number(animation.effect?.getComputedTiming().endTime) <= maxAnimationMs
     );
   return new Promise((resolve) => {
     const start = Date.now();
