@@ -45,6 +45,12 @@ One round changes one thing in Churn.
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
+## Round 4: is the random exploration necessary?
+
+**The question.** Round 3 had 30 seconds of exploration and 60 seconds of directed tests. Round 4 has 90 seconds of directed tests and no exploration. All other things are the same.
+
+**The rule for this round.** Set before the runs: if Churn finds at least 26 of 30 planted bugs again, and not fewer real bugs than round 3 (mean 14 for each run), the exploration becomes optional. If not, it stays in the default flow.
+
 ## Round 3: directed tests bring Churn level with the control
 
 **The rule for this round.** Set before the runs: work on Churn goes on only if it finds at least 26 of 30 planted bugs, and still finds bugs that the control misses. If not, only the random exploration stays, as a small add-on.
@@ -86,10 +92,6 @@ The control read the code, made a list of suspects, and tested each one with a s
 The cost: `headless-shell` sometimes stops early with a Bombadil error. That happened 9 times in the three scored runs of one page, with three runs at the same time on the machine, and never on the other page. One reviewer had to go back to full Chromium.
 
 **One open question.** The finding "the canvas goes blank", a false alarm in round 1, also occurs in the unmodified app. But it was seen only when Bombadil controls the browser: 248 tries with normal mouse input did not show it. It is not counted as a bug or as a false alarm in round 2.
-
-## Next step
-
-Measure what the exploration is worth. Run Churn on the same exam with 90 seconds of directed tests and no exploration. If the score stays the same, make the exploration optional. That removes most of the extra cost.
 
 ## Round 1: what the baseline shows
 
