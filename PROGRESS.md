@@ -47,6 +47,21 @@ One round changes one thing in Churn.
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
+## Round 6: a new exam, for Churn and for the control
+
+**The question.** Is Churn better than the same reviewer without Churn, or is it only good at exam v2? Rounds 3 to 5 changed Churn while the bugs of exam v2 were known.
+
+**The new exam.** Exam v3 has 10 new bugs (7 practice, 3 held-out) and 5 decoys, on two pages that no earlier round used. An independent agent makes them. It does not know about Churn. The person who changes Churn does not read the answer key before all the reports are in.
+
+**The runs.** Three runs of Churn in its default mode, and three runs of the control. A run covers both pages, with a new database, 90 seconds of page time for each page, and the same model and viewport. Churn does not change before the runs are complete.
+
+**The rule for this round.** Set before the runs:
+
+- Count the planted bugs found in three runs, 30 at most. If one side finds at least 4 more than the other, that side is better. A smaller difference counts as equal, because three runs cannot show it.
+- A report of a decoy is a false alarm, and it takes one point from that side.
+- If the two sides are equal, the lower number of output tokens decides which one is the better choice.
+- Real bugs are reported for both sides, but they do not decide. Round 5 showed that they change too much between runs.
+
 ## Round 5: stop at the first failed step
 
 **The change.** A directed script now stops at its first failed step. The message gives the full reason, and the role and name of each control on the page. A step can go on after a failure only if the script says so (`mayFail`). All other things are the same as in round 4.
