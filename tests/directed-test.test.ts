@@ -74,13 +74,14 @@ test('records each step after the page is still, and goes on after a step that f
 
 test('counts the page time of all scripts of a run, and refuses to open a page after the limit', needsChrome, async () => {
   await withFixture(async ({ url, runDir }) => {
-    const first = await openDirectedTest({ url, runDir, name: 'first', limitSeconds: 1 });
-    await assert.rejects(
-      first.step('too slow', () => first.page.waitForTimeout(1500)),
-      /page time of 1 seconds is used/
-    );
+    const first = await openDirectedTest({ url, runDir, name: 'first', limitSeconds: 3 });
+    // The limit can come during the action or while the step is recorded.
+    const stepUntilTheLimit = async () => {
+      for (;;) await first.step('again');
+    };
+    await assert.rejects(stepUntilTheLimit, /page time of 3 seconds is used/);
 
-    assert.ok(readUsedSeconds(runDir) >= 1);
-    await assert.rejects(openDirectedTest({ url, runDir, name: 'second', limitSeconds: 1 }), /page time is used/);
+    assert.equal(Math.round(readUsedSeconds(runDir)), 3);
+    await assert.rejects(openDirectedTest({ url, runDir, name: 'second', limitSeconds: 3 }), /page time is used/);
   });
 });

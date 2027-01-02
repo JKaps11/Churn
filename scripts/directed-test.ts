@@ -57,7 +57,8 @@ export async function openDirectedTest<State = null>({
   limitSeconds = 60,
 }: DirectedTestOptions<State>) {
   const secondsBefore = readUsedSeconds(runDir);
-  if (secondsBefore >= limitSeconds) {
+  // A page cannot load and be recorded in less than a second.
+  if (limitSeconds - secondsBefore < 1) {
     throw new Error(`The page time is used: ${secondsBefore.toFixed(1)} of ${limitSeconds} seconds.`);
   }
   const executablePath = process.env.CHROME;
@@ -105,7 +106,11 @@ export async function openDirectedTest<State = null>({
     saveUsedTime();
     await browser.close();
   };
-  const limitTimer = setTimeout(close, (limitSeconds - secondsBefore) * 1000);
+  let limitReached = false;
+  const limitTimer = setTimeout(() => {
+    limitReached = true;
+    void close();
+  }, (limitSeconds - secondsBefore) * 1000);
 
   const settle = async () => {
     const deadline = Date.now() + MAX_SETTLE_MS;
@@ -116,13 +121,12 @@ export async function openDirectedTest<State = null>({
 
   let stepCount = 0;
   let printedState: Record<string, unknown> = {};
-  const step = async (label: string, action: () => Promise<unknown> = async () => {}): Promise<RecordedStep<State>> => {
+  const recordStep = async (label: string, action: () => Promise<unknown>): Promise<RecordedStep<State>> => {
     pendingRequests.clear();
     const failure = await action().then(
       () => null,
       (error: Error) => stripVTControlCharacters(error.message).split('\n').slice(0, 3).join(' ')
     );
-    if (page.isClosed()) throw new Error(`The page time of ${limitSeconds} seconds is used. Not recorded: "${label}".`);
     await settle();
     const fileName = `${String(stepCount++).padStart(2, '0')}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.png`;
     const screenshot = path.join(outDir, fileName);
@@ -142,6 +146,17 @@ export async function openDirectedTest<State = null>({
     for (const problem of recorded.problems) console.log(`  ${problem}`);
     for (const [key, value] of changed) console.log(`  ${key}: ${JSON.stringify(value)}`);
     return recorded;
+  };
+
+  /** Do one action, and record what the page shows after it. An action that fails is recorded, not thrown. */
+  const step = async (label: string, action: () => Promise<unknown> = async () => {}): Promise<RecordedStep<State>> => {
+    try {
+      return await recordStep(label, action);
+    } catch (error) {
+      // The limit closes the page at any moment, and then each browser call fails.
+      if (limitReached) throw new Error(`The page time of ${limitSeconds} seconds is used. Not recorded: "${label}".`);
+      throw error;
+    }
   };
 
   await step('loaded');
