@@ -40,9 +40,24 @@ One round changes one thing in Churn.
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | v1 | Baseline score | 7, 7, 7 | 2, 3, 2 | 1, 0, 1 | 2 to 4 | 88k, 73k, 87k | n/a |
 | 2 | v2 | Full-size screenshots, and no navigation while the app loads | 6, 5, 5 | 1, 1, 1 | 0, 1, 0 | 6, 8, 7 | 109k, 115k, 96k | Yes, see below |
-| 2 | v2 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 2, 2 | 0, 0, 0 | 12, 15, 15 | 68k, 75k, 73k | n/a |
+| 2 | v2 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 2, 2 | 0, 0, 0 | 12, 16, 15 | 68k, 75k, 73k | n/a |
+| 3 | v2 | Directed tests of suspects from the code; 30 s exploration and 60 s directed tests | 7, 7, 6 | 2, 2, 2 | 0, 0, 0 | 15, 16, 11 | 94k, 94k, 95k | Yes, see below |
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
+
+## Round 3: directed tests bring Churn level with the control
+
+**The rule for this round.** Set before the runs: work on Churn goes on only if it finds at least 26 of 30 planted bugs, and still finds bugs that the control misses. If not, only the random exploration stays, as a small add-on.
+
+**The result.** Both conditions are met, but the first one only exactly. Churn went from 19 to 26 of 30, the same as the control. The page time was the same (90 seconds for each page). Churn still writes about 30% more output than the control (94k and 72k tokens for each run).
+
+**What only Churn found.** Seven real bugs that the control never confirmed. Each one reproduces in the unmodified app.
+
+**What was missed.** One held-out bug in all three runs: a dead button. Two of the runs had it on their coverage list, but did not press it before the time was used. One practice bug in one run: the reviewer did not see it in the code, so it was never a suspect.
+
+**The exploration adds little now.** Of the 69 reported defects, 57 have evidence only from directed tests, 7 from both, and 5 only from the exploration. The control found all of those 5 without it. But there is a sign in the other direction: in round 2, with 60 seconds of exploration, only Churn found six real bugs, and round 3 found only one of them again. The random clicks also have a cost: the spec, the failed starts, and the frame review. One reviewer needed seven starts to get one complete run.
+
+**Limits of this result.** One app, one review model, three runs, and the same exam as round 2. The held-out bugs were looked at in the round 2 diagnosis, so they are not fully held out now. The new instructions do not name any type of bug from the exam.
 
 ## Round 2: a reviewer without Churn does better
 
@@ -74,7 +89,7 @@ The cost: `headless-shell` sometimes stops early with a Bombadil error. That hap
 
 ## Next step
 
-Give Churn a directed phase: after the exploration, take each suspect from the code review and test it with a short script. Keep the random exploration for what the code does not show. This is for the 8 misses at reach. For the other 3, keep a settled frame of each state (defect 16).
+Measure what the exploration is worth. Run Churn on the same exam with 90 seconds of directed tests and no exploration. If the score stays the same, make the exploration optional. That removes most of the extra cost.
 
 ## Round 1: what the baseline shows
 
@@ -113,9 +128,12 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 | 12 | 1 | There is no warning when a selector in the spec never matches | Open |
 | 13 | 2 | `headless-shell` stops early with `previous begin frame still pending` | Documented: run again, then use full Chromium |
 | 14 | 2 | Bombadil offers only controls that can receive a click, so a visible button that is dead is never tested | Open. A DOM check for covered or dead buttons could find these without a model |
-| 15 | 2 | The default actions do not double-click a row, sort, right-click or choose from a hover menu. Each reviewer wrote these by hand | Open |
+| 15 | 2 | The default actions do not double-click a row, sort, right-click or choose from a hover menu. Each reviewer wrote these by hand | Less important since round 3: directed tests do these steps |
 | 16 | 2 | The slicer keeps the first frame of each state, which is often in the middle of an animation. It hid one planted bug in round 2 | Open |
 | 17 | 2 | The exploration leaves the target page through the sidebar. In one test run, 0 of 339 states were on it | Open |
+| 18 | 3 | Failed steps use up the page time: 24 of 214 directed steps failed, most often because of a wrong selector. One run lost 18 of its 60 seconds | Open |
+| 19 | 3 | `directed-test.ts` cuts a failure message to three lines, which hides the element that blocked a click | Open |
+| 20 | 3 | A run on an error page ends with exit code 0, like a good run | Open |
 
 ## How the issues fit
 
