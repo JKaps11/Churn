@@ -17,8 +17,9 @@ One round changes one thing in Churn.
 
 ## The exam
 
-- 10 known bugs in a pinned commit of a real app: old bugs put back, and some planted bugs. They cover the three groups in #2: runtime or logic, pure visual, and DOM against visual.
-- 3 decoys: correct behavior that looks like a bug. A report of a decoy is a false alarm.
+- 10 known bugs in a pinned commit of a real app. Exam v1 (round 1) was too easy. Exam v2 (from round 2) has harder bugs: the cause is often outside the reviewed folder, or the bug needs special data or a sequence of steps. Scores of different exams cannot be compared.
+- The bugs are old bugs put back, and planted bugs. They cover the three groups in #2: runtime or logic, pure visual, and DOM against visual.
+- Decoys (3 in v1, 5 in v2): correct behavior that looks like a bug. A report of a decoy is a false alarm.
 - 7 practice bugs, scored each round. 3 held-out bugs, scored each third round, to show if Churn only learned the practice bugs.
 - 3 runs for each score, because exploration is random. A new database for each run. Report the mean and the spread.
 - The time limit, the viewport and the review model stay the same between rounds.
@@ -35,9 +36,68 @@ One round changes one thing in Churn.
 
 ## Scoreboard
 
-| Round | Date | Change | Practice found (of 7) | Held-out found (of 3) | False alarms | Frames reviewed | Tokens | Real bugs confirmed | Kept? |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | | Baseline score | | | | | | | |
+| Round | Exam | Change | Practice found (of 7) | Held-out found (of 3) | False alarms | Real bugs found in each run | Output tokens | Kept? |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | v1 | Baseline score | 7, 7, 7 | 2, 3, 2 | 1, 0, 1 | 2 to 4 | 88k, 73k, 87k | n/a |
+| 2 | v2 | Full-size screenshots, and no navigation while the app loads | 6, 5, 5 | 1, 1, 1 | 0, 1, 0 | 6, 8, 7 | 109k, 115k, 96k | Yes, see below |
+| 2 | v2 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 2, 2 | 0, 0, 0 | 12, 16, 15 | 68k, 75k, 73k | n/a |
+| 3 | v2 | Directed tests of suspects from the code; 30 s exploration and 60 s directed tests | 7, 7, 6 | 2, 2, 2 | 0, 0, 0 | 15, 16, 11 | 94k, 94k, 95k | Yes, see below |
+
+Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
+
+## Round 3: directed tests bring Churn level with the control
+
+**The rule for this round.** Set before the runs: work on Churn goes on only if it finds at least 26 of 30 planted bugs, and still finds bugs that the control misses. If not, only the random exploration stays, as a small add-on.
+
+**The result.** Both conditions are met, but the first one only exactly. Churn went from 19 to 26 of 30, the same as the control. The page time was the same (90 seconds for each page). Churn still writes about 30% more output than the control (94k and 72k tokens for each run).
+
+**What only Churn found.** Seven real bugs that the control never confirmed. Each one reproduces in the unmodified app.
+
+**What was missed.** One held-out bug in all three runs: a dead button. Two of the runs had it on their coverage list, but did not press it before the time was used. One practice bug in one run: the reviewer did not see it in the code, so it was never a suspect.
+
+**The exploration adds little now.** Of the 69 reported defects, 57 have evidence only from directed tests, 7 from both, and 5 only from the exploration. The control found all of those 5 without it. But there is a sign in the other direction: in round 2, with 60 seconds of exploration, only Churn found six real bugs, and round 3 found only one of them again. The random clicks also have a cost: the spec, the failed starts, and the frame review. One reviewer needed seven starts to get one complete run.
+
+**Limits of this result.** One app, one review model, three runs, and the same exam as round 2. The held-out bugs were looked at in the round 2 diagnosis, so they are not fully held out now. The new instructions do not name any type of bug from the exam.
+
+## Round 2: a reviewer without Churn does better
+
+**The result.** With about the same browser time (56 to 97 seconds for each page), the control found more planted bugs (26 of 30, Churn 19 of 30) and about twice as many real bugs. It used about one third less output.
+
+**Why Churn lost.** On one page, both found all five planted bugs in each run. On the other page Churn missed planted bugs 11 times. Checked in the traces:
+
+- **8 were lost at reach.** The right screen was often there, but the exploration did not do the step that shows the bug. Example: a dead button was on the screen in 15, 49 and 130 states, and was never clicked. In two of the 8 the reviewer saw the bug in the code, but had no recorded evidence.
+- **3 were lost after reach.** They are one visual bug in a shared dialog style, and every run opened a dialog with it. In runs 1 and 2 (**review**) the reviewer opened a picture that shows it, and did not report it. In run 3 (**slice**) the only picture that the slicer kept is from the middle of the opening animation.
+
+The control read the code, made a list of suspects, and tested each one with a short script.
+
+**What only Churn found.** Six of the real bugs were found by Churn and never by the control. They need an unusual sequence, or a browser with visible scrollbars. So the random exploration adds something, but it is not enough alone.
+
+**Limits of this result.** One app, one review model, three runs. The Churn runs had a rule against hand-written browser scripts, so this compares "random exploration only" with "free method".
+
+**The change in this round.** Exam v2 has no score from the version before the change, so the exam does not show its effect. These direct measurements do:
+
+| | Before | After |
+| :--- | :--- | :--- |
+| Screenshot size for a 1280x800 page | 780x437 | 1280x800 |
+| Screenshot matches the DOM state (test page) | 321 of 337 | 224 of 224 |
+| States with a blank app, 60-second run on the real app | 94 of 105 | 6 to 58, of 184 to 404 (5 runs, one stopped after 37 s) |
+| Clicks on the app in the same runs | 8 | 94 to 303 |
+
+The cost: `headless-shell` sometimes stops early with a Bombadil error. That happened 9 times in the three scored runs of one page, with three runs at the same time on the machine, and never on the other page. One reviewer had to go back to full Chromium.
+
+**One open question.** The finding "the canvas goes blank", a false alarm in round 1, also occurs in the unmodified app. But it was seen only when Bombadil controls the browser: 248 tries with normal mouse input did not show it. It is not counted as a bug or as a false alarm in round 2.
+
+## Next step
+
+Measure what the exploration is worth. Run Churn on the same exam with 90 seconds of directed tests and no exploration. If the score stays the same, make the exploration optional. That removes most of the extra cost.
+
+## Round 1: what the baseline shows
+
+- **The exam is too easy.** The practice score is at the maximum, so it cannot show an improvement. The next exam needs harder bugs.
+- **The score is not Churn's alone.** The reviewers repaired Churn during the runs: they wrote their own extractors, filters and wait rules. A control run without Churn is necessary to show what Churn adds.
+- **The pictures gave little of the evidence.** In four of the six page runs, all app screenshots showed only a part of the page. The reviewers used the DOM state and the source code instead.
+- **The real result is the 7 real bugs.** They were not planted, and each one reproduces in the unmodified app. Three of them were reproduced only with a slowed server.
+- The held-out bugs were also scored in this round, to get a baseline.
 
 ## Round 0: make Churn run on a real app
 
@@ -54,13 +114,26 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 
 | # | Found in round | Defect | Status |
 | :--- | :--- | :--- | :--- |
-| 1 | 0 | The run stops with `no actions available` while the app still loads | Fixed: `waitForApp` in the template |
+| 1 | 0 | The run stops with `no actions available` while the app still loads | Partly fixed: `waitForApp` covers a blank page, but 2 of 6 page runs in round 1 and 2 of 6 in round 2 stopped while a dialog or drawer closed |
 | 2 | 0 | On a Next.js dev server, Bombadil clicks the developer tools button and not the app | Documented: test a production build |
 | 3 | 0 | The slicer fails on the end record of a trace. The fixture did not show this, because it was exported with `--state 0..160` | Fixed, with tests |
 | 4 | 0 | `SKILL.md` does not mention `--no-sandbox`, which some containers need for Chromium to start | Fixed |
-| 5 | 0 | `npm test` fails on Node 22 | Fixed in #6, which is not on `master` yet |
+| 5 | 0 | `npm test` fails on Node 22 | Fixed in #6 |
 | 6 | 0 | Bombadil can press buttons that send something out of the app, such as a bug report form | Fixed: `BLOCKED_CONTROLS` in the template |
-| 7 | 0 | Bombadil reloads often, and 59 of 128 states had no app control on the screen | Open: first candidate for a round |
+| 7 | 0 | The run never gets past the splash screen: Bombadil goes back, forward and reloads while the app still loads | Fixed in round 2 |
+| 8 | 1 | With full Chromium, screenshots are 780x437 although the page is 1280x800 | Fixed in round 2 with `headless-shell` |
+| 9 | 1 | A screenshot can be one step behind the DOM state | Fixed in round 2 with `headless-shell`; still true for full Chromium |
+| 10 | 1 | The 25-frame limit drops unique states without a warning. One violation that stays active makes it worse. In round 2 the limit would have hidden all defects of one run | Open |
+| 11 | 1 | The default actions resize the viewport, which overrides `--width` and `--height` | Fixed in round 2 |
+| 12 | 1 | There is no warning when a selector in the spec never matches | Open |
+| 13 | 2 | `headless-shell` stops early with `previous begin frame still pending` | Documented: run again, then use full Chromium |
+| 14 | 2 | Bombadil offers only controls that can receive a click, so a visible button that is dead is never tested | Open. A DOM check for covered or dead buttons could find these without a model |
+| 15 | 2 | The default actions do not double-click a row, sort, right-click or choose from a hover menu. Each reviewer wrote these by hand | Less important since round 3: directed tests do these steps |
+| 16 | 2 | The slicer keeps the first frame of each state, which is often in the middle of an animation. It hid one planted bug in round 2 | Open |
+| 17 | 2 | The exploration leaves the target page through the sidebar. In one test run, 0 of 339 states were on it | Open |
+| 18 | 3 | Failed steps use up the page time: 24 of 214 directed steps failed, most often because of a wrong selector. One run lost 18 of its 60 seconds | Open |
+| 19 | 3 | `directed-test.ts` cuts a failure message to three lines, which hides the element that blocked a click | Open |
+| 20 | 3 | A run on an error page ends with exit code 0, like a good run | Open |
 
 ## How the issues fit
 

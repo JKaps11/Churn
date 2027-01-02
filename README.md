@@ -35,7 +35,8 @@ flowchart TD
     S1 --> S2[2. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless<br/>Rust speed, $0 tokens]
     S2 --> S3[3. State-Scoped Triage - Deterministic<br/>scripts/slice-bombadil-trace.ts<br/>Deduplicate frames by extracted DOM state]
     S3 --> S4[4. Code + State Grounded Review - Agentic<br/>VLM inspects unique frames + DOM JSON<br/>against Visual Contract]
-    S4 --> S5[5. Confirmed Bug Report<br/>Bombadil --reproduce command + frame +<br/>implicated component]
+    S4 --> S5[5. Directed Tests - Agentic<br/>Short scripts prove or clear each suspect<br/>that the exploration left open]
+    S5 --> S6[6. Confirmed Bug Report<br/>Bombadil --reproduce command or script + frame +<br/>implicated component]
 ```
 
 ---
@@ -51,6 +52,7 @@ churn/
 │   └── visual-invariants.md             # High-signal defect taxonomy (anti-nitpick guide)
 ├── scripts/
 │   ├── slice-bombadil-trace.ts         # Exports Bombadil trace & deduplicates frames by DOM state
+│   ├── directed-test.ts                # Opens the app for a short script; records each step, limits page time
 │   └── geometry-audit.ts               # Optional browser-side geometry check for ad-hoc Playwright runs
 ├── templates/
 │   └── bombadil-spec.template.ts        # Minimal Bombadil spec with VLM-scoping extract()
@@ -58,7 +60,7 @@ churn/
 │   └── sandbox/                         # Local zero-dep target app for evals (`npm run sandbox`)
 └── tests/
     ├── fixtures/                        # Real Bombadil trace exports
-    └── slice-bombadil-trace.test.ts    # `npm test`
+    └── *.test.ts                        # `npm test` (set CHROME to include the browser tests)
 ```
 
 ---
@@ -75,4 +77,4 @@ Copy or symlink this repository into your agent's skills directory (e.g. `.agent
 
 > "Run `churn` against `http://localhost:3000/feed` focusing on my current `git diff`."
 
-The agent will read the code, build a Visual Contract, run Bombadil with a lightweight DOM-state extractor, slice the trace down to unique logical states, and review the resulting screenshots against your source code.
+The agent will read the code, build a Visual Contract, run Bombadil with a lightweight DOM-state extractor, slice the trace down to unique logical states, review the resulting screenshots against your source code, and test the suspects that are still open with short scripts.
