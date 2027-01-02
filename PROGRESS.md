@@ -49,6 +49,25 @@ One round changes one thing in Churn.
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
+## Round 7: use the page time better
+
+**The cause.** In round 6, a correct suspect was not tested in three of three runs, because the page time was used. The scripts of round 6 were replayed with a timer in each step. Waiting used about 70% of the page time:
+
+- The clock started at the `load` event, while the app still loaded its data: about 11 of the 90 seconds.
+- After a click on a button, the script waited for a decorative glow of 2 seconds that the component library adds: 6 to 11 seconds.
+- Waiting for slow answers of the server: about 11 seconds on the heavier page. This is correct, so it stays.
+
+**The change.** The clock starts when the network is quiet, which is the same rule that the control always had. An animation longer than one second counts as decoration. `SKILL.md` gives an order for the tests: first the suspects that the code already shows and that only a sequence of steps can prove, last the coverage items. The same scripts now use 289 seconds and not 430, which is 33% less.
+
+**The score for this round.** The two pages of exam v3 have 32 known bugs: 10 planted and 22 real. Three runs can find 96. In round 6, Churn found 64 and the control found 77.
+
+**The rule for this round.** Set before the runs:
+
+- Three new runs of Churn on exam v3. The control does not run again, because nothing changed for it.
+- One judge scores the 6 new reports and the 6 control reports of round 6 together, and does not know which is which.
+- If Churn finds at least as many as the control in that scoring, the work on Churn goes on. If not, Churn gets no more features, and only the parts that help a reviewer stay.
+- The 32 bugs come from the reports of round 6, so this is a small advantage for the control. New real bugs are reported, but they do not decide.
+
 ## Round 6: a new exam, for Churn and for the control
 
 **The question.** Is Churn better than the same reviewer without Churn, or is it only good at exam v2? Rounds 3 to 5 changed Churn while the bugs of exam v2 were known.
