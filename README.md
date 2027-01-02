@@ -2,7 +2,7 @@
 
 An open-source, bring-your-own-agent skill pack for **code-grounded visual and property-based UI QA**—controlled chaos that agitates your UI until hidden defects separate out from the noise.
 
-Instead of building a monolithic testing framework or wrapping LLM APIs, `churn` layers an agentic **static-analysis + vision-review** workflow on top of **[Bombadil](https://github.com/antithesishq/bombadil)** (Antithesis's autonomous UI property tester) and optional lightweight Node scripts. You bring your own coding agent and inference (Claude Code, Gemini CLI, Codex, etc.).
+Instead of building a monolithic testing framework or wrapping LLM APIs, `churn` lets your agent read the code, list what can go wrong, and prove or clear each suspect in a browser with short scripts that record screenshots and DOM state. A random exploration with **[Bombadil](https://github.com/antithesishq/bombadil)** (Antithesis's autonomous UI property tester) is optional. You bring your own coding agent and inference (Claude Code, Gemini CLI, Codex, etc.).
 
 ---
 
@@ -12,7 +12,7 @@ Most AI QA setups break down in one of two ways:
 1. **Purely agentic browser loops** burn tokens clicking one tool call at a time, run slowly, and are hard to reproduce.
 2. **Prematurely deterministic frameworks** force rigid schemas before you know which failure modes actually appear in real apps—shrinking what can be tested.
 
-`churn` starts **high-scope and agentic**, delegates autonomous browser exploration to Bombadil at Rust speed ($0 tokens), and uses **extracted DOM state** to scope the vision LLM's review so it only inspects structurally distinct or high-risk frames—grounded against your source code.
+`churn` starts **high-scope and agentic**: the agent decides from your source code what to test. `scripts/directed-test.ts` does the fixed part: it waits until the page is still, records each step, and limits the page time. Measurements moved the random exploration from the default flow to an option (see [`PROGRESS.md`](PROGRESS.md)). The ladder below shows how agentic steps become scripts.
 
 ### The Determinism Ladder
 
@@ -31,12 +31,13 @@ See [`docs/agent-flow.md`](docs/agent-flow.md) for the full living workflow diag
 
 ```mermaid
 flowchart TD
-    IN[Scope Inputs<br/>target URL, scope / PR diff, guardrails] --> S1[1. Static Analysis - Agentic<br/>Read code -> Visual Contract +<br/>minimal Bombadil extract spec]
-    S1 --> S2[2. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless<br/>Rust speed, $0 tokens]
-    S2 --> S3[3. State-Scoped Triage - Deterministic<br/>scripts/slice-bombadil-trace.ts<br/>Deduplicate frames by extracted DOM state]
-    S3 --> S4[4. Code + State Grounded Review - Agentic<br/>VLM inspects unique frames + DOM JSON<br/>against Visual Contract]
-    S4 --> S5[5. Directed Tests - Agentic<br/>Short scripts prove or clear each suspect<br/>that the exploration left open]
-    S5 --> S6[6. Confirmed Bug Report<br/>Bombadil --reproduce command or script + frame +<br/>implicated component]
+    IN[Scope Inputs<br/>target URL, scope / PR diff, guardrails] --> S1[1. Static Analysis - Agentic<br/>Read code -> Visual Contract +<br/>list of suspects]
+    S1 --> S5[2. Directed Tests - Agentic<br/>Short scripts on scripts/directed-test.ts<br/>prove or clear each suspect]
+    S1 -.->|optional| S2[Random Exploration - Deterministic<br/>bombadil browser test]
+    S2 -.-> S3[State-Scoped Triage - Deterministic<br/>scripts/slice-bombadil-trace.ts]
+    S3 -.-> S4[Frame Review - Agentic]
+    S4 -.-> S5
+    S5 --> S6[3. Confirmed Bug Report<br/>script and step + screenshot + DOM state +<br/>implicated component]
 ```
 
 ---
@@ -69,12 +70,13 @@ churn/
 
 ### Prerequisites
 - Node.js 22.18+ (runs the `.ts` scripts directly; no build step)
-- [Bombadil](https://antithesishq.github.io/bombadil/browser/2.1-installation.html) (`npm install --save-dev @antithesishq/bombadil` or native binary on macOS/Linux)
+- A `chrome-headless-shell` binary (`npx playwright install chromium-headless-shell`)
+- Optional, for the random exploration: [Bombadil](https://antithesishq.github.io/bombadil/browser/2.1-installation.html) (`npm install --save-dev @antithesishq/bombadil` or native binary on macOS/Linux)
 - Any coding agent with vision support (Claude Code, Gemini CLI, Codex, etc.)
 
 ### Install as a Skill
-Copy or symlink this repository into your agent's skills directory (e.g. `.agents/skills/churn` or `.claude/skills/churn`), then prompt your agent:
+Copy or symlink this repository into your agent's skills directory (e.g. `.agents/skills/churn` or `.claude/skills/churn`), run `npm install` in it, then prompt your agent:
 
 > "Run `churn` against `http://localhost:3000/feed` focusing on my current `git diff`."
 
-The agent will read the code, build a Visual Contract, run Bombadil with a lightweight DOM-state extractor, slice the trace down to unique logical states, review the resulting screenshots against your source code, and test the suspects that are still open with short scripts.
+The agent will read the code, build a Visual Contract and a list of suspects, test them with short scripts, and report only the defects that a screenshot, the DOM state or a browser error shows.

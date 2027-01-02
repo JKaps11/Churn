@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { chromium, type Request } from 'playwright-core';
+import { chromium, type Page, type Request } from 'playwright-core';
 
 /**
  * Open the app for a short script that tests suspects, and record each step as evidence:
@@ -16,6 +16,10 @@ const STILL_MS = 350;
 const MAX_SETTLE_MS = 3_000;
 /** A wrong selector must not use up the page time. */
 const ACTION_TIMEOUT_MS = 2_000;
+/** Enough to find the right name on a dense page. */
+const MAX_LISTED_CONTROLS = 60;
+const CONTROL_LINE =
+  /^- (button|checkbox|combobox|link|menuitem|menuitemcheckbox|menuitemradio|option|radio|searchbox|slider|spinbutton|switch|tab|textbox|treeitem)\b/;
 
 export type DirectedTestOptions<State> = {
   url: string;
@@ -32,12 +36,17 @@ export type DirectedTestOptions<State> = {
 
 export type RecordedStep<State> = {
   step: string;
-  /** Why the action failed, or null. A failed action is most often a wrong selector, not a defect. */
+  /** Why the action failed, or null. Only a step with `mayFail` returns with a failure. */
   failure: string | null;
   state: State | null;
   /** Page errors, console errors and failed requests since the last step. */
   problems: string[];
   screenshot: string;
+};
+
+export type StepOptions = {
+  /** Go on after a failure, because the failure itself can be the answer of the test. */
+  mayFail?: boolean;
 };
 
 const usedTimeFile = (runDir: string) => path.join(runDir, 'directed', 'page-seconds.json');
@@ -54,7 +63,7 @@ export async function openDirectedTest<State = null>({
   name,
   observe,
   viewport = { width: 1280, height: 800 },
-  limitSeconds = 60,
+  limitSeconds = 90,
 }: DirectedTestOptions<State>) {
   const secondsBefore = readUsedSeconds(runDir);
   // A page cannot load and be recorded in less than a second.
@@ -125,7 +134,7 @@ export async function openDirectedTest<State = null>({
     pendingRequests.clear();
     const failure = await action().then(
       () => null,
-      (error: Error) => stripVTControlCharacters(error.message).split('\n').slice(0, 3).join(' ')
+      (error: Error) => describeFailure(error)
     );
     await settle();
     const fileName = `${String(stepCount++).padStart(2, '0')}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.png`;
@@ -142,16 +151,31 @@ export async function openDirectedTest<State = null>({
     printedState = Object.fromEntries(entries);
     const secondsLeft = limitSeconds - secondsBefore - openSeconds();
     console.log(`[${secondsLeft.toFixed(0)}s left] ${fileName} ${label}`);
-    if (failure) console.log(`  FAILED: ${failure}`);
     for (const problem of recorded.problems) console.log(`  ${problem}`);
     for (const [key, value] of changed) console.log(`  ${key}: ${JSON.stringify(value)}`);
     return recorded;
   };
 
-  /** Do one action, and record what the page shows after it. An action that fails is recorded, not thrown. */
-  const step = async (label: string, action: () => Promise<unknown> = async () => {}): Promise<RecordedStep<State>> => {
+  /**
+   * Do one action, and record what the page shows after it.
+   *
+   * A failed action stops the script: the steps after it expect a screen that is not there, and each
+   * of them would use page time until its own timeout.
+   */
+  const step = async (
+    label: string,
+    action: () => Promise<unknown> = async () => {},
+    { mayFail = false }: StepOptions = {}
+  ): Promise<RecordedStep<State>> => {
     try {
-      return await recordStep(label, action);
+      const recorded = await recordStep(label, action);
+      if (recorded.failure === null) return recorded;
+      if (mayFail) {
+        console.log(`  FAILED: ${recorded.failure}`);
+        return recorded;
+      }
+      const controls = await listControls(page);
+      throw new Error(`Stopped at "${label}": ${recorded.failure}\nControls on the page:\n${controls.join('\n')}`);
     } catch (error) {
       // The limit closes the page at any moment, and then each browser call fails.
       if (limitReached) throw new Error(`The page time of ${limitSeconds} seconds is used. Not recorded: "${label}".`);
@@ -161,6 +185,23 @@ export async function openDirectedTest<State = null>({
 
   await step('loaded');
   return { page, step, close };
+}
+
+/** Playwright logs each retry of an action. Keep each different line once. */
+function describeFailure(error: Error): string {
+  const lines = stripVTControlCharacters(error.message)
+    .split('\n')
+    .map((line) => line.trim().replace(/^(- )?\d+ × /, '$1'))
+    .filter((line) => line !== '' && line !== 'Call log:' && !/^- (waiting \d+ms|retrying|(done )?scrolling)/.test(line));
+  return [...new Set(lines)].join('\n  ');
+}
+
+/** The role and accessible name of the controls on the page, to correct a wrong selector. */
+async function listControls(page: Page): Promise<string[]> {
+  const lines = (await page.locator('body').ariaSnapshot()).split('\n').map((line) => line.trim());
+  const controls = [...new Set(lines.filter((line) => CONTROL_LINE.test(line)).map((line) => `  ${line.slice(0, 100)}`))];
+  const hidden = controls.length - MAX_LISTED_CONTROLS;
+  return hidden > 0 ? [...controls.slice(0, MAX_LISTED_CONTROLS), `  and ${hidden} more`] : controls;
 }
 
 /** Runs in the page. Resolves when nothing has changed or moved for `stillMs`, or after `maxMs`. */
