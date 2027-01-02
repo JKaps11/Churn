@@ -42,6 +42,7 @@ One round changes one thing in Churn.
 | 2 | v2 | Full-size screenshots, and no navigation while the app loads | 6, 5, 5 | 1, 1, 1 | 0, 1, 0 | 6, 8, 7 | 109k, 115k, 96k | Yes, see below |
 | 2 | v2 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 2, 2 | 0, 0, 0 | 12, 16, 15 | 68k, 75k, 73k | n/a |
 | 3 | v2 | Directed tests of suspects from the code; 30 s exploration and 60 s directed tests | 7, 7, 6 | 2, 2, 2 | 0, 0, 0 | 15, 16, 11 | 94k, 94k, 95k | Yes, see below |
+| 4 | v2 | No exploration: 90 s of directed tests | 6, 6, 7 | 3, 3, 3 | 0, 0, 0 | 10, 14, 15 | 76k, 80k, 81k | As an option, not as the default |
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
@@ -50,6 +51,23 @@ Each cell gives the three runs, and a run covers two pages. "Real bugs" are not 
 **The question.** Round 3 had 30 seconds of exploration and 60 seconds of directed tests. Round 4 has 90 seconds of directed tests and no exploration. All other things are the same.
 
 **The rule for this round.** Set before the runs: if Churn finds at least 26 of 30 planted bugs again, and not fewer real bugs than round 3 (mean 14 for each run), the exploration becomes optional. If not, it stays in the default flow.
+
+**The result.** One condition is met, and one is not:
+
+| | With exploration (round 3) | Without (round 4) |
+| :--- | :--- | :--- |
+| Planted bugs found | 26 of 30 | **28 of 30** |
+| Real bugs, mean for each run | **14** | 13 |
+| Output tokens, mean for each run | 94k | 79k |
+| Reviewer time, mean for each run | 24 minutes | 15 minutes |
+
+So the exploration stays in the default flow for now, and `execution_mode: directed` is there as an option. The difference of one real bug is small: the runs in one round differ by five.
+
+**What this mode found.** More planted bugs than the control (28 and 26). In all three runs it found the dead button that round 3 always missed. It found five real bugs that the control never confirmed.
+
+**What was missed.** One practice bug in two runs. Both reviewers had it on their list of suspects, but the page time was used before the test.
+
+**Where the page time went.** 61 of 342 steps failed. 43 of those 61 came after an earlier failure in the same script: the script went on, and each later step waited for its timeout. In the worst run, one wrong selector used 34 of the 90 seconds, and that run found the fewest real bugs.
 
 ## Round 3: directed tests bring Churn level with the control
 
@@ -93,6 +111,10 @@ The cost: `headless-shell` sometimes stops early with a Bombadil error. That hap
 
 **One open question.** The finding "the canvas goes blank", a false alarm in round 1, also occurs in the unmodified app. But it was seen only when Bombadil controls the browser: 248 tries with normal mouse input did not show it. It is not counted as a bug or as a false alarm in round 2.
 
+## Next step
+
+Stop a directed script at its first failed step, and show the full reason for the failure. Then score the `directed` mode again with the same rule.
+
 ## Round 1: what the baseline shows
 
 - **The exam is too easy.** The practice score is at the maximum, so it cannot show an improvement. The next exam needs harder bugs.
@@ -133,9 +155,10 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 | 15 | 2 | The default actions do not double-click a row, sort, right-click or choose from a hover menu. Each reviewer wrote these by hand | Less important since round 3: directed tests do these steps |
 | 16 | 2 | The slicer keeps the first frame of each state, which is often in the middle of an animation. It hid one planted bug in round 2 | Open |
 | 17 | 2 | The exploration leaves the target page through the sidebar. In one test run, 0 of 339 states were on it | Open |
-| 18 | 3 | Failed steps use up the page time: 24 of 214 directed steps failed, most often because of a wrong selector. One run lost 18 of its 60 seconds | Open |
-| 19 | 3 | `directed-test.ts` cuts a failure message to three lines, which hides the element that blocked a click | Open |
+| 18 | 3 | Failed steps use up the page time: 24 of 214 directed steps failed, most often because of a wrong selector. One run lost 18 of its 60 seconds. In round 4 it was 61 of 342 | Open, next |
+| 19 | 3 | `directed-test.ts` cuts a failure message to three lines, which hides the element that blocked a click. In round 4, a dead button looked like a wrong selector for this reason | Open, next |
 | 20 | 3 | A run on an error page ends with exit code 0, like a good run | Open |
+| 21 | 4 | A step is recorded after 350 ms without a change, but an autosave can start later, so its errors land on the next step | Open |
 
 ## How the issues fit
 
