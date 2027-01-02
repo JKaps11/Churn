@@ -16,6 +16,7 @@ Parse the user's request against the Scope Input Contract:
 - **Required:** `target` (URL/route) and `scope` (feature, components, or `git diff`).
 - **Runtime:** The scripts are TypeScript run directly by Node, so check `node --version` is 22.18 or newer.
 - **Defaults:** Stay on the target origin (avoid destructive actions on non-local environments), mobile (`390x844`) or desktop (`1280x800`) viewport, `time_limit: 30s` for the exploration, and `directed_limit: 60s` of page time for the directed tests.
+- **Mode:** `execution_mode: bombadil` does all phases. `execution_mode: directed` has no random exploration: skip Phases 3 and 4, and go from Phase 2 to Phase 5 with `directed_limit: 90s`.
 - **Build:** Test a production build when you can. A dev server adds its own controls (such as the Next.js developer tools button), and Bombadil clicks those too.
 - Only ask a clarifying question if you are genuinely blocked (missing reachable URL or required auth credentials).
 
@@ -77,7 +78,7 @@ Specifically hunt for:
 ## Phase 5: Directed Tests
 The exploration clicks at random, so it often shows a screen without the step that shows the defect. Close that gap now.
 
-1. **Choose what to test.** Take, in this order: the suspects that the trace did not prove or clear, the frames from Phase 4 that you were not sure about, and the coverage items that no trace state reached.
+1. **Choose what to test.** Take, in this order: the suspects that the trace did not prove or clear, the frames from Phase 4 that you were not sure about, and the coverage items that no trace state reached. In `directed` mode there is no trace, so take all suspects, then all coverage items.
 2. **Write short scripts** in `.churn/<run-name>/directed/`, and run each one with `node`:
    ```ts
    import { openDirectedTest } from '../../../scripts/directed-test.ts';
@@ -93,8 +94,8 @@ The exploration clicks at random, so it often shows a screen without the step th
    await close();
    ```
    `page` is a Playwright page. Each `step` waits until the page is still, then saves a screenshot, the observed state, and new errors in `directed/<name>/`, and prints what changed. It needs the same `CHROME` as Bombadil. Set `CHURN_NO_SANDBOX=1` where Bombadil needs `--no-sandbox`.
-3. **Use the page time well.** All scripts of a run share `limitSeconds` (default 60). Test several suspects in one script, and split long flows, because one wrong selector can spoil the steps after it. Put setup clicks together in one step.
-4. **Look at the screenshot** of each screen that you see for the first time, and review it as in Phase 4. The DOM facts do not show what the pixels do.
+3. **Use the page time well.** All scripts of a run share `limitSeconds` (default 60; pass your `directed_limit` in each script). Test several suspects in one script, and split long flows, because one wrong selector can spoil the steps after it. Put setup clicks together in one step.
+4. **Look at the screenshot** of each screen that you see for the first time, and review it with `references/visual-invariants.md` and your Visual Contract. The DOM facts do not show what the pixels do.
 5. **Mark each suspect** in `suspects.md` as proved, cleared or not tested. A `FAILED` step is most often a wrong selector: correct it and run that part again before you call it a defect.
 
 ## Phase 6: Repro Report & Harness Note

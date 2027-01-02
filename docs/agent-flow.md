@@ -18,8 +18,8 @@ Only `target` and `scope` are required. Everything else has safe defaults so the
 | **`auth / setup`** | No | Cookies (`--cookie`), headers (`--header`), or local seed steps. | Unauthenticated / local dev session. |
 | **`viewports`** | No | Viewport dimensions to test. | Mobile (`390x844`) and/or Desktop (`1280x800`). |
 | **`time_limit`** | No | Time cap for Bombadil exploration. | `30s` per viewport. |
-| **`directed_limit`** | No | Page time for all directed tests together. | `60s`. |
-| **`execution_mode`** | No | Force `bombadil` or `ad-hoc` Playwright. | Default to `bombadil`; fall back to `ad-hoc` when a flow requires custom Playwright orchestration. |
+| **`directed_limit`** | No | Page time for all directed tests together. | `60s`, or `90s` in `directed` mode. |
+| **`execution_mode`** | No | Force `bombadil`, `directed` (no exploration, only directed tests) or `ad-hoc` Playwright. | Default to `bombadil`; fall back to `ad-hoc` when a flow requires custom Playwright orchestration. |
 
 ---
 
@@ -36,6 +36,8 @@ flowchart TD
     MODE -->|Default: Web UI Chaos| B1[3a. Author Minimal Bombadil Spec - Agentic<br/>Copy templates/bombadil-spec.template.ts<br/>Add lightweight extract DOM state signature]
     B1 --> B2[3b. Autonomous Exploration - Deterministic<br/>bombadil browser test --headless --time-limit<br/>Saves .churn/run/trace.bin]
     B2 --> B3[4a. DOM-State Trace Slicing - Deterministic<br/>node scripts/slice-bombadil-trace.ts<br/>1 unique frame per DOM state + all violations]
+
+    MODE -->|directed: no exploration| DIRECTED
 
     MODE -->|Custom / Non-Bombadil Flow| P1[3c. Ad-Hoc Playwright Exploration - Agentic<br/>Drive Playwright / MCP directly for novel flows<br/>Optional: scripts/geometry-audit.ts]
     P1 --> P2[4b. Capture Artifacts - Optional Script<br/>Save frames, console/page errors, trace]
