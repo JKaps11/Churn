@@ -94,9 +94,9 @@ The exploration clicks at random, so it often shows a screen without the step th
    await close();
    ```
    `page` is a Playwright page. Each `step` waits until the page is still, then saves a screenshot, the observed state, and new errors in `directed/<name>/`, and prints what changed. It needs the same `CHROME` as Bombadil. Set `CHURN_NO_SANDBOX=1` where Bombadil needs `--no-sandbox`.
-3. **Use the page time well.** All scripts of a run share `limitSeconds` (default 60; pass your `directed_limit` in each script). Test several suspects in one script, and split long flows, because one wrong selector can spoil the steps after it. Put setup clicks together in one step.
+3. **Use the page time well.** All scripts of a run share `limitSeconds` (default 60; pass your `directed_limit` in each script). Test several suspects in one script, and split long flows, because a script stops at its first failed step: the steps after it would only wait for a screen that is not there. The message gives the reason and the names of the controls on the page. Correct the selector, remove the steps that are done, and run the script again. Put setup clicks together in one step. If the failure itself can be the answer of the test, pass `{ mayFail: true }` as the third argument of `step`.
 4. **Look at the screenshot** of each screen that you see for the first time, and review it with `references/visual-invariants.md` and your Visual Contract. The DOM facts do not show what the pixels do.
-5. **Mark each suspect** in `suspects.md` as proved, cleared or not tested. A `FAILED` step is most often a wrong selector: correct it and run that part again before you call it a defect.
+5. **Mark each suspect** in `suspects.md` as proved, cleared or not tested. A failed step is most often a wrong selector, not a defect.
 
 ## Phase 6: Repro Report & Harness Note
 If Bombadil caught a property violation on a long trace, optionally run `npx bombadil browser shrink --headless --trace .churn/<run-name>/trace.bin <target-url> .churn/<run-name>/spec.ts` to minimize it.

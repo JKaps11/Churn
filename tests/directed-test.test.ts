@@ -20,6 +20,7 @@ const PAGE = `<!doctype html><title>Fixture</title>
 <button onclick="throw new Error('boom')">Break</button>
 <div id="dialog" role="dialog" hidden>Dialog</div>
 <p id="list">empty</p>
+<div style="position: relative; width: 200px"><button>Under</button><div id="cover" style="position: absolute; inset: 0"></div></div>
 <script>fetch('/stream')</script>`;
 
 async function withFixture(run: (input: { url: string; runDir: string }) => Promise<void>) {
@@ -41,7 +42,7 @@ async function withFixture(run: (input: { url: string; runDir: string }) => Prom
 
 const needsChrome = { skip: process.env.CHROME ? false : 'set CHROME to a Chromium binary' };
 
-test('records each step after the page is still, and goes on after a step that fails', needsChrome, async () => {
+test('records each step after the page is still', needsChrome, async () => {
   await withFixture(async ({ url, runDir }) => {
     const directed = await openDirectedTest({
       url,
@@ -56,7 +57,7 @@ test('records each step after the page is still, and goes on after a step that f
     const button = (name: string) => page.getByRole('button', { name }).click();
 
     const opened = await directed.step('open the dialog', () => button('Open'));
-    const missing = await directed.step('click a button that is not there', () => button('Nothing'));
+    const missing = await directed.step('click a button that is not there', () => button('Nothing'), { mayFail: true });
     const loaded = await directed.step('load the list', () => button('Load'));
     const broken = await directed.step('break', () => button('Break'));
     await directed.close();
@@ -69,6 +70,25 @@ test('records each step after the page is still, and goes on after a step that f
     const steps = fs.readFileSync(path.join(runDir, 'directed/first/steps.jsonl'), 'utf8').trim().split('\n');
     assert.equal(steps.length, 5, 'the loaded page and the four steps');
     for (const step of [opened, missing, loaded, broken]) assert.ok(fs.existsSync(step.screenshot));
+  });
+});
+
+test('stops at a failed step, with the full reason and the names of the controls on the page', needsChrome, async () => {
+  await withFixture(async ({ url, runDir }) => {
+    const directed = await openDirectedTest({ url, runDir, name: 'first' });
+    const button = (name: string) => directed.page.getByRole('button', { name }).click();
+
+    const wrongName = await directed.step('wrong name', () => button('Opne')).catch((error: Error) => error.message);
+    const covered = await directed.step('covered', () => button('Under')).catch((error: Error) => error.message);
+    await directed.close();
+
+    assert.match(String(wrongName), /Stopped at "wrong name"/);
+    assert.match(String(wrongName), /button "Open"/);
+    assert.match(String(covered), /id="cover".* intercepts pointer events/);
+    assert.ok(String(covered).split('\n').length < 25, 'the retries of Playwright are not repeated');
+
+    const steps = fs.readFileSync(path.join(runDir, 'directed/first/steps.jsonl'), 'utf8').trim().split('\n');
+    assert.equal(steps.length, 3, 'a failed step is recorded before the script stops');
   });
 });
 

@@ -46,6 +46,12 @@ One round changes one thing in Churn.
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
+## Round 5: stop at the first failed step
+
+**The change.** A directed script now stops at its first failed step. The message gives the full reason, and the role and name of each control on the page. A step can go on after a failure only if the script says so (`mayFail`). All other things are the same as in round 4.
+
+**The rule for this round.** Set before the runs, and the same as in round 4: if the `directed` mode finds at least 26 of 30 planted bugs, and a mean of at least 14 real bugs for each run, it becomes the default, and the exploration becomes optional.
+
 ## Round 4: is the random exploration necessary?
 
 **The question.** Round 3 had 30 seconds of exploration and 60 seconds of directed tests. Round 4 has 90 seconds of directed tests and no exploration. All other things are the same.
@@ -110,10 +116,6 @@ The control read the code, made a list of suspects, and tested each one with a s
 The cost: `headless-shell` sometimes stops early with a Bombadil error. That happened 9 times in the three scored runs of one page, with three runs at the same time on the machine, and never on the other page. One reviewer had to go back to full Chromium.
 
 **One open question.** The finding "the canvas goes blank", a false alarm in round 1, also occurs in the unmodified app. But it was seen only when Bombadil controls the browser: 248 tries with normal mouse input did not show it. It is not counted as a bug or as a false alarm in round 2.
-
-## Next step
-
-Stop a directed script at its first failed step, and show the full reason for the failure. Then score the `directed` mode again with the same rule.
 
 ## Round 1: what the baseline shows
 
