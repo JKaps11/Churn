@@ -44,6 +44,8 @@ One round changes one thing in Churn.
 | 3 | v2 | Directed tests of suspects from the code; 30 s exploration and 60 s directed tests | 7, 7, 6 | 2, 2, 2 | 0, 0, 0 | 15, 16, 11 | 94k, 94k, 95k | Yes, see below |
 | 4 | v2 | No exploration: 90 s of directed tests | 6, 6, 7 | 3, 3, 3 | 0, 0, 0 | 10, 14, 15 | 76k, 80k, 81k | As an option, not as the default |
 | 5 | v2 | A directed script stops at its first failed step and says why (no exploration) | 6, 7, 7 | 3, 3, 3 | 0, 0, 0 | 16, 12, 11 | 78k, 71k, 71k | Yes. The default did not change, see below |
+| 6 | v3 | None: Churn as it was after round 5, on new bugs and new pages | 6, 6, 6 | 3, 3, 3 | 0, 0, 0 | 12, 12, 13 | 63k, 59k, 56k | n/a |
+| 6 | v3 | Control: the same reviewer **without Churn** | 6, 7, 6 | 3, 3, 3 | 0, 0, 0 | 20, 14, 15 | 58k, 52k, 58k | n/a |
 
 Each cell gives the three runs, and a run covers two pages. "Real bugs" are not planted, and each one reproduces in the unmodified app. The token numbers come from the reviewers' transcripts. The numbers that this table showed before came from a harness summary that is wrong for long runs.
 
@@ -61,6 +63,24 @@ Each cell gives the three runs, and a run covers two pages. "Real bugs" are not 
 - A report of a decoy is a false alarm, and it takes one point from that side.
 - If the two sides are equal, the lower number of output tokens decides which one is the better choice.
 - Real bugs are reported for both sides, but they do not decide. Round 5 showed that they change too much between runs.
+
+**The result.** The two sides are equal: 27 and 28 of 30. By the rule, the control is then the better choice, because it uses 5% fewer output tokens. Churn has not shown an advantage over the same reviewer without Churn.
+
+| Mean for each run | Churn | Control |
+| :--- | :--- | :--- |
+| Planted bugs found, all three runs | 27 of 30 | 28 of 30 |
+| False alarms, all three runs | 0 | 0 |
+| Real bugs | 12.3 | **16.3** |
+| Output tokens | 59k | 56k |
+| Reviewer time | 12 minutes | 12 minutes |
+
+A judge that did not know the sides scored the reports. 22 different real bugs reproduce in the unmodified app: Churn found 17 of them, and the control found 21.
+
+**What Churn missed.** The same hard practice bug in all three runs. Each time it was on the list of suspects, with the correct line of code, but the page time was used before the test. So the code reading works, and the use of the page time does not.
+
+**The clocks were not equal.** This was found after the runs. Churn's clock starts at the `load` event, and the control's clock starts when the network is quiet. On the heavier page that is 3.6 seconds for each script, or about 18 of Churn's 90 seconds. On the other page it is 1.6 seconds, or about 10 seconds in total. The comparisons with the control in rounds 3 to 5 had the same problem. The difference in real bugs is almost only on the heavier page (7 and 11 for each run; on the other page 5 and 6). This can explain a part of the difference, but it does not prove that Churn is better with an equal clock.
+
+**The planted bugs are too easy for both sides.** With 28 of 30 for the control, no version of Churn can be 4 bugs better. But the two pages have 32 known bugs now, 10 planted and 22 real. Of these, a run of Churn finds 21 and a run of the control finds 26. That score has space for improvement.
 
 ## Round 5: stop at the first failed step
 
@@ -154,7 +174,7 @@ The cost: `headless-shell` sometimes stops early with a Bombadil error. That hap
 
 ## Next step
 
-Make exam v3 with new planted bugs and, if possible, a second app. Then score Churn and a new control on it.
+Make Churn use its page time better: start the clock when the page is ready, and test the most important suspects first. Then score it on all 32 known bugs of exam v3, against the control of round 6.
 
 ## Round 1: what the baseline shows
 
@@ -203,6 +223,10 @@ One 60-second run on one page, before and after the fixes. There was no exam and
 | 22 | 5 | `SKILL.md` says that a failed step is most often a wrong selector. But a click that another element blocks can be a real defect | Open |
 | 23 | 5 | If one row of a list changes, the step output prints the full list again | Open |
 | 24 | 5 | Each reviewer writes the same checks by hand: overlap, cut-off and alignment of elements | Open |
+| 25 | 6 | The page time starts at the `load` event, before the app shows its data. Each script loses 1.6 to 3.6 seconds, and the first recorded step can show an empty page | Open |
+| 26 | 6 | The suspects have no order of importance. In three of three runs, a correct suspect was not tested because the page time was used | Open |
+| 27 | 6 | There is no helper to fail or delay a request. Each reviewer writes it by hand, and a request that is held on purpose costs 3 seconds of waiting for each step | Open |
+| 28 | 6 | The action limit of 2 seconds is too short for a page that draws a large grid: two runs lost a script after a good click | Open |
 
 ## How the issues fit
 
